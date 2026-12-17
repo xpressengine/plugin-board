@@ -90,7 +90,7 @@ class UrlHandler
      * @param ConfigEntity $config board config
      * @return string
      */
-    public function getShow(Board $board, $params = [], ConfigEntity $config = null)
+    public function getShow(Board $board, $params = [], ?ConfigEntity $config = null)
     {
         if ($config === null) {
             $config = $this->config;

@@ -287,7 +287,7 @@ class Resources
         intercept(
             DynamicFieldHandler::class . '@create',
             'board@commonSkin::createDynamicField',
-            function ($func, ConfigEntity $config, ColumnEntity $column = null) {
+            function ($func, ConfigEntity $config, ?ColumnEntity $column = null) {
                 $func($config, $column);
 
                 // remove prefix name of group
