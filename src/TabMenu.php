@@ -33,7 +33,7 @@ class TabMenu
     /** @var bool */
     private $display = true;
 
-    public static function make(array $data = null): TabMenu
+    public static function make(?array $data = null): TabMenu
     {
         $tabMenu = new static();
         return $data !== null ? $tabMenu->fill($data) : $tabMenu;

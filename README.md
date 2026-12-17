@@ -26,9 +26,8 @@ Comment 플러그인과 같이 사용하여 댓글을 작성할 수 있습니다
 
 ## Installation specification
 * Minimum installation environment
-   XE3, PHP 7.0 or later
-* Recommended installation environment
    XE3, PHP 7.1 or later
+* PHP 7.0 users should stay on Board 1.0.16.
 
 ## Caution
 본 플러그인과의 의존성이 있는 Comment 플러그인을 삭제하는 경우 정상적인 플러그인 사용이 되지 않을 수 있습니다.

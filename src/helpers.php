@@ -64,7 +64,7 @@ if (function_exists('send_notice_email') === false) {
      *
      * @return void
      */
-    function send_notice_email($tag, $email, $title, $contents, callable $subjectResolver = null)
+    function send_notice_email($tag, $email, $title, $contents, ?callable $subjectResolver = null)
     {
         (new class($tag, $email, $title, $contents, $subjectResolver) {
             use Notifiable;
@@ -84,7 +84,7 @@ if (function_exists('send_notice_email') === false) {
              * @param string        $contents        contents
              * @param callable|null $subjectResolver subject resolver
              */
-            public function __construct($tag, $email, $title, $contents, callable $subjectResolver = null)
+            public function __construct($tag, $email, $title, $contents, ?callable $subjectResolver = null)
             {
                 $this->tag = $tag;
                 $this->email = $email;
