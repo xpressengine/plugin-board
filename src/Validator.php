@@ -66,7 +66,7 @@ class Validator
      * @param array|null    $rules  rules
      * @return array
      */
-    public function getCreateRule(UserInterface $user, ConfigEntity $config, array $rules = null)
+    public function getCreateRule(UserInterface $user, ConfigEntity $config, ?array $rules = null)
     {
         $rules = $this->makeRule($config, $rules);
         if ($user instanceof Guest) {
@@ -84,7 +84,7 @@ class Validator
      * @param array|null    $rules  urles
      * @return array
      */
-    public function getEditRule(UserInterface $user, ConfigEntity $config, array $rules = null)
+    public function getEditRule(UserInterface $user, ConfigEntity $config, ?array $rules = null)
     {
         $rules = $this->makeRule($config, $rules);
         if ($user instanceof Guest) {
@@ -114,7 +114,7 @@ class Validator
      * @param array        $rules  rules
      * @return array
      */
-    public function makeRule(ConfigEntity $config, array $rules = null)
+    public function makeRule(ConfigEntity $config, ?array $rules = null)
     {
         if ($rules === null) {
             $rules = $this->basic();
