@@ -181,7 +181,7 @@
   },
   "require": {
     "php": ">=7.1",
-    "xpressengine/xpressengine": "^3.0.2",
+    "xpressengine/xpressengine": "^3.2.0",
     "xpressengine-plugin/ckeditor": "*",
     "xpressengine-plugin/comment": "*"
   },
