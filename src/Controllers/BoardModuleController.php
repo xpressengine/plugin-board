@@ -70,7 +70,7 @@ use Xpressengine\User\UserInterface;
 class BoardModuleController extends Controller
 {
     /**
-     * @var string
+     * @var string|null
      */
     protected $instanceId;
 
@@ -90,7 +90,7 @@ class BoardModuleController extends Controller
     public $urlHandler;
 
     /**
-     * @var ConfigEntity
+     * @var ConfigEntity|null
      */
     public $config;
 
@@ -119,6 +119,12 @@ class BoardModuleController extends Controller
         $this->handler = $handler;
         $this->configHandler = $configHandler;
         $this->urlHandler = $urlHandler;
+
+        // Laravel can instantiate the controller to inspect middleware before a board route is matched.
+        if ($this->instanceId === null) {
+            return;
+        }
+
         $this->config = $configHandler->get($this->instanceId);
         if ($this->config !== null) {
             $urlHandler->setInstanceId($this->config->get('boardId'));
