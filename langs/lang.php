@@ -1,7 +1,42 @@
 <?php
 
 return [
-
+    'categoryManage' => [
+        'ko' => '카테고리 관리',
+        'en' => 'category manage'
+    ],
+    'copyClipboard' => [
+        'ko' => '주소가 복사되었습니다.',
+        'en' => 'copy clipboard'
+    ],
+    'shareMenu' => [
+        'ko' => '공유 토글 메뉴',
+        'en' => 'share toggle menu'
+    ],
+    'ip' => [
+        'ko' => 'IP',
+        'en' => 'IP',
+    ],
+    'trackIP' => [
+        'ko' => 'IP 추적',
+        'en' => 'track IP',
+    ],
+    'trackWrote' => [
+        'ko' => '작성글 추적',
+        'en' => 'track wrote',
+    ],
+    'searchWrote' => [
+        'ko' => '작성글 보기',
+        'en' => 'search wrote',
+    ],
+    'msgTrashConfirm' => [
+        'ko' => '휴지통으로 이동시킵니다. 계속하시겠습니까?',
+        'en' => 'Move to trash. Do you want to continue?',
+    ],
+    'chooseByUser' => [
+        'ko' => '사용자 선택',
+        'en' => 'choose by user',
+    ],
     'board' => [
         'ko' => '게시판',
         'en' => 'Board',
@@ -38,13 +73,17 @@ return [
         'ko' => '게시판 상세 설정',
         'en' => 'Board detail configures',
     ],
+    'anonymity' => [
+        'ko' => '익명',
+        'en' => 'anonymity'
+    ],
     'anonymityUse' => [
-        'ko' => '익명글 사용',
-        'en' => 'Anonymity Use',
+        'ko' => '익명 기능',
+        'en' => 'Anonymity Feature',
     ],
     'anonymityUseDescription' => [
-        'ko' => '게시판을 익명 게시판으로 사용합니다.',
-        'en' => 'Use the board as an anonymous board.'
+        'ko' => '게시판 내 익명 기능을 설정합니다.',
+        'en' => 'Set up the anonymous feature in the board.'
     ],
     'anonymityName' => [
         'ko' => '익명 이름',
@@ -186,6 +225,14 @@ return [
     'assentOrderDescription' => [
         'ko' => '많은 추천을 받은 순서로 정렬합니다.',
         'en' => 'Sort by assent count',
+    ],
+    'readOrder' => [
+        'ko' => '조회순',
+        'en' => 'Most viewed',
+    ],
+    'randomOrder' => [
+        'ko' => '랜덤',
+        'en' => 'Random',
     ],
     'moveToTrash' => [
         'ko' => '휴지통으로 이동',
@@ -358,6 +405,10 @@ return [
     'SecretStatePost' => [
         'ko' => '비밀글 입니다.',
         'en' => 'This post is secret state.',
+    ],
+    'noticePost' => [
+        'ko' => '공지글',
+        'en' => 'Notice post',
     ],
     'enterTitle' => [
         'ko' => '제목을 입력하세요.',
@@ -650,5 +701,21 @@ You may receive an error occurs in the associated function if not in a state cap
     'bottomViewContent' => [
         'ko' => '하단 글보기 내용',
         'en' => 'Article-View content at the bottom',
+    ],
+    'titleHead' => [
+        'ko' => '말머리',
+        'en' => 'Title head',
+    ],
+    'titleHeadDescription' => [
+        'ko' => '제목 앞에 붙일 선택 항목을 사용하도록 설정합니다.',
+        'en' => 'Enables the selection to be placed in front of the title.',
+    ],
+    'titleHeadItem' => [
+        'ko' => '말머리 항목',
+        'en' => 'Title head item',
+    ],
+    'titleHeadItemDescription' => [
+        'ko' => '선택 항목을 입력합니다. 콤마(,)로 다수의 머리말 항목을 설정할 수 있습니다.',
+        'en' => 'Enter your selection. You can set multiple header items with commas (,).',
     ],
 ];

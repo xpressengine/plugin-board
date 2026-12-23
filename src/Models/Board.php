@@ -13,11 +13,13 @@
  */
 namespace Xpressengine\Plugins\Board\Models;
 
+use Xpressengine\Config\ConfigEntity;
 use Xpressengine\Counter\Models\CounterLog;
 use Xpressengine\Document\Models\Document;
 use Xpressengine\Http\Request;
 use Xpressengine\Media\MediaManager;
 use Xpressengine\Media\Models\Media;
+use Xpressengine\Plugins\Board\AnonymityHandler;
 use Xpressengine\Plugins\Board\Handler;
 use Xpressengine\Plugins\Comment\CommentUsable;
 use Xpressengine\Plugins\Comment\Models\Comment;
@@ -135,7 +137,11 @@ class Board extends Document implements CommentUsable, SeoUsable
      */
     public function files()
     {
-        return $this->belongsToMany(File::class, 'fileables', 'fileable_id', 'file_id');
+        $file = new File;
+
+        return $this->belongsToMany(File::class, $file->getFileableTable(), 'fileable_id', 'file_id')
+            ->withPivot('created_at')
+            ->orderBy('pivot_' . 'created_at', 'asc');
     }
 
     /**
@@ -219,6 +225,16 @@ class Board extends Document implements CommentUsable, SeoUsable
     }
 
     /**
+     * get favorites
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany
+     */
+    public function favoriteUsers()
+    {
+        return $this->belongsToMany(User::class, 'board_favorites', 'target_id', 'user_id');
+    }
+
+    /**
      * get slug
      *
      * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
@@ -296,13 +312,43 @@ class Board extends Document implements CommentUsable, SeoUsable
     }
 
     /**
-     * has user
+     * has author
      *
      * @return bool
      */
-    public function hasAuthor()
+    public function hasAuthor(): bool
     {
-        return $this->user !== null;
+        return $this->getAttribute('user') !== null;
+    }
+
+    /**
+     * is anonymity
+     *
+     * @return bool
+     */
+    public function isAnonymity(): bool
+    {
+        return $this->user_type === Board::USER_TYPE_ANONYMITY;
+    }
+
+    /**
+     * is not anonymity
+     *
+     * @return bool
+     */
+    public function isNotAnonymity(): bool
+    {
+        return $this->isAnonymity() === false;
+    }
+
+    /**
+     * is notice
+     *
+     * @return bool
+     */
+    public function isNotice(): bool
+    {
+        return $this->status == static::STATUS_NOTICE;
     }
 
     /**

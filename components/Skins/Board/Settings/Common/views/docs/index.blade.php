@@ -45,8 +45,12 @@ use Xpressengine\Plugins\Board\Models\Board;
 
                                         <ul class="dropdown-menu" role="menu" style="overflow: scroll; height: 280px;">
                                             <li class="active"><a href="#" value="">{{ xe_trans('board::manage.boardFilter.all') }}</a></li>
-                                            @foreach ($boards as $id => $boardName)
-                                                <li><a href="#" value="{{ $id }}">{{ xe_trans($boardName) }}</a></li>
+                                            @foreach ($instances as $instance)
+                                                <li>
+                                                    <a href="#" value="{{ $instance['id'] }}">
+                                                        {{ $instance['menu_title'] }} - {{ $instance['title'] }} (URL : /{{ $instance['url'] }})
+                                                    </a>
+                                                </li>
                                             @endforeach
                                         </ul>
                                     </div>
@@ -77,6 +81,7 @@ use Xpressengine\Plugins\Board\Models\Board;
                                             <li @if(Request::get('search_target') == 'pure_content') class="active" @endif><a href="#" value="pure_content">{{xe_trans('board::content')}}</a></li>
                                             <li @if(Request::get('search_target') == 'writer') class="active" @endif><a href="#" value="writer">{{xe_trans('board::writer')}}</a></li>
                                             <li @if(Request::get('search_target') == 'writeId') class="active" @endif><a href="#" value="writerId">{{ xe_trans('board::writerId') }}</a></li>
+                                            <li @if(Request::get('search_target') == 'ip') class="active" @endif><a href="#" value="ip">{{ xe_trans('board::ip') }}</a></li>
                                         </ul>
                                     </div>
                                     <div class="search-input-group">
@@ -112,7 +117,19 @@ use Xpressengine\Plugins\Board\Models\Board;
                                 <tr>
                                     <td><input type="checkbox" name="id[]" class="__xe_checkbox" value="{{ $document->id }}"></td>
                                     <td><a href="{{ url($urls[$document->instance_id] . '/show/' . $document->id) }}" target="_blank"><strong>[{{ $titles[$document->instance_id] }}]</strong> {{ strip_tags(html_entity_decode($document->title)) }}<i class="xi-external-link"></i></a></td>
-                                    <td><a href="#">{{ $document->writer }}</a></td>
+                                    <td>
+                                        @if ($document->hasAuthor() && $document->isNotAnonymity())
+                                            <a href="#"
+                                               data-toggle="xe-page-toggle-menu"
+                                               data-url="{{ route('toggleMenuPage') }}"
+                                               data-data='{!! json_encode(['id' => $document->user->getId(), 'type'=>'user']) !!}'
+                                               data-text="{{ $document->writer }}">
+                                                {{ $document->writer }}
+                                            </a>
+                                        @else
+                                            <span>{{ $document->writer }}</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $document->assent_count }}/{{ $document->read_count }}</td>
                                     <td>{{ $document->created_at }}</td>
                                     <td>{{ $document->ipaddress }}</td>
@@ -172,7 +189,9 @@ use Xpressengine\Plugins\Board\Models\Board;
                     <select class="form-control __xe_select_move_instance_id">
                         <option value="">선택</option>
                         @foreach ($instances as $instance)
-                        <option value="{{ $instance['id'] }}">{{ $instance['name'] }}</option>
+                            <option value="{{ $instance['id'] }}">
+                                {{ $instance['menu_title'] }} - {{ $instance['title'] }} (URL : /{{ $instance['url'] }})
+                            </option>
                         @endforeach
                     </select>
                 </div>

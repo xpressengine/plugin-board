@@ -34,6 +34,15 @@
         ]) !!}
         @endif
 
+        @if($config->get('useTitleHead') == true)
+        {!! uio('uiobject/board@select', [
+                'name' => 'title_head',
+                'label' => xe_trans('board::titleHead'),
+                'value' => Request::get('title_head'),
+                'items' => $titleHeadItems,
+                ]) !!}
+        @endif
+
         {!! uio('uiobject/board@select', [
             'name' => 'order_type',
             'label' => xe_trans('xe::order'),
@@ -126,22 +135,24 @@
             <div class="bd_search_detail_option">
                 <div class="xe-row">
                     @if($config->get('category') == true)
-                    <div class="xe-col-sm-6">
-                        <div class="xe-row">
-                            <div class="xe-col-sm-3">
-                                <label class="xe-control-label">{{ xe_trans('xe::category') }}</label>
-                            </div>
-                            <div class="xe-col-sm-9">
+                        <div class="xe-col-sm-6">
+                            <div class="xe-row">
+                                <div class="xe-col-sm-3">
+                                    <label class="xe-control-label">{{ xe_trans('xe::category') }}</label>
+                                </div>
+                                <div class="xe-col-sm-9">
                                     {!! uio('uiobject/board@select', [
-                                        'name' => 'category_item_id',
-                                        'label' => xe_trans('xe::category'),
-                                        'value' => Request::get('category_item_id'),
-                                        'items' => $categories,
+                                    'name' => 'category_item_id',
+                                    'label' => xe_trans('xe::category'),
+                                    'value' => Request::get('category_item_id'),
+                                    'items' => $categories,
                                     ]) !!}
+                                </div>
                             </div>
                         </div>
-                    </div>
                     @endif
+                </div>
+                <div class="xe-row">
                     <div class="xe-col-sm-6">
                         <div class="xe-row">
                             <div class="xe-col-sm-3">
@@ -152,6 +163,23 @@
                             </div>
                         </div>
                     </div>
+                    @if($config->get('useTitleHead') == true)
+                        <div class="xe-col-sm-6">
+                            <div class="xe-row">
+                                <div class="xe-col-sm-3">
+                                    <label class="xe-control-label">{{ xe_trans('board::titleHead') }}</label>
+                                </div>
+                                <div class="xe-col-sm-9">
+                                    {!! uio('uiobject/board@select', [
+                                    'name' => 'title_head',
+                                    'label' => xe_trans('board::titleHead'),
+                                    'value' => Request::get('title_head'),
+                                    'items' => $titleHeadItems,
+                                    ]) !!}
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 </div>
                 <div class="xe-row">
                     <div class="xe-col-sm-6">
@@ -308,7 +336,12 @@
             @foreach ($skinConfig['listColumns'] as $columnName)
                 @if ($columnName == 'favorite')
                     @if (Auth::check() === true)
-                        <td class="favorite xe-hidden-xs"><a href="#" data-url="{{$urlHandler->get('favorite', ['id' => $item->id])}}" class="@if($item->favorite !== null) on @endif __xe-bd-favorite"  title="{{xe_trans('board::favorite')}}"><i class="xi-star"></i><span class="xe-sr-only">{{xe_trans('board::favorite')}}</span></a></td>
+                        <td class="favorite xe-hidden-xs">
+                            <a href="#" data-url="{{$urlHandler->get('favorite', ['id' => $item->id])}}" class="@if($item->favoriteUsers->contains(Auth::id())) on @endif __xe-bd-favorite"  title="{{xe_trans('board::favorite')}}">
+                                <i class="xi-star"></i>
+                                <span class="xe-sr-only">{{xe_trans('board::favorite')}}</span>
+                            </a>
+                        </td>
                     @endif
                 @elseif ($columnName == 'title')
                     @if ($config->get('category') == true)
@@ -319,7 +352,7 @@
                             @if ($item->display == $item::DISPLAY_SECRET)
                                 <span class="bd_ico_lock"><i class="xi-lock"></i><span class="xe-sr-only">secret</span></span>
                             @endif
-                            <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">{!! $item->title !!}</a>
+                            <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">@if ($item->data->title_head != '')<span class="title-head title-head-{{$item->data->title_head}}">[{{$item->data->title_head}}]</span>@endif{!! $item->title !!}</a>
                             @if($item->comment_count > 0)
                                 <a href="#" class="reply_num xe-hidden-xs" title="Replies">{{ $item->comment_count }}</a>
                             @endif
@@ -332,7 +365,7 @@
                         </td>
                 @elseif ($columnName == 'writer')
                     <td class="author xe-hidden-xs">
-                        @if ($item->hasAuthor() && $config->get('anonymity') === false)
+                        @if ($item->hasAuthor() && $item->isNotAnonymity())
                             <a href="#"
                                data-toggle="xe-page-toggle-menu"
                                data-url="{{ route('toggleMenuPage') }}"
@@ -359,7 +392,7 @@
                     <span class="bd_ico_lock"><i class="xi-lock"></i><span class="xe-sr-only">secret</span></span>
                 @endif
                 @if (in_array('title', $skinConfig['listColumns']))
-                    <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">{!! $item->title !!}</a>
+                    <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">@if ($item->data->title_head != '')<span class="title-head title-head-{{$item->data->title_head}}">[{{$item->data->title_head}}]</span>@endif{!! $item->title !!}</a>
                 @endif
                 @if($item->comment_count > 0)
                     <a href="#" class="reply_num xe-hidden-xs" title="Replies">{{ $item->comment_count }}</a>
@@ -372,7 +405,7 @@
                 @endif
                 <div class="more_info">
                     @if (in_array('writer', $skinConfig['listColumns']))
-                        @if ($item->hasAuthor() && $config->get('anonymity') === false)
+                        @if ($item->hasAuthor() && $item->isNotAnonymity())
                             <a href="#" class="mb_author"
                                data-toggle="xe-page-toggle-menu"
                                data-url="{{ route('toggleMenuPage') }}"
@@ -422,7 +455,11 @@
             @foreach ($skinConfig['listColumns'] as $columnName)
                 @if ($columnName == 'favorite')
                     @if (Auth::check() === true)
-                        <td class="favorite xe-hidden-xs"><a href="#" data-url="{{$urlHandler->get('favorite', ['id' => $item->id])}}" class="@if($item->favorite !== null) on @endif __xe-bd-favorite"  title="{{xe_trans('board::favorite')}}"><i class="xi-star"></i><span class="xe-sr-only">{{xe_trans('board::favorite')}}</span></a></td>
+                        <td class="favorite xe-hidden-xs">
+                            <a href="#" data-url="{{$urlHandler->get('favorite', ['id' => $item->id])}}" class="@if($item->favoriteUsers->contains(Auth::id())) on @endif __xe-bd-favorite"  title="{{xe_trans('board::favorite')}}">
+                                <i class="xi-star"></i><span class="xe-sr-only">{{xe_trans('board::favorite')}}</span>
+                            </a>
+                        </td>
                     @endif
                 @elseif ($columnName == 'title')
                     @if ($config->get('category') == true)
@@ -432,7 +469,7 @@
                         @if ($item->display == $item::DISPLAY_SECRET)
                             <span class="bd_ico_lock"><i class="xi-lock"></i><span class="xe-sr-only">secret</span></span>
                         @endif
-                        <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">{!! $item->title !!}</a>
+                        <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">@if ($item->data->title_head != '')<span class="title-head title-head-{{$item->data->title_head}}">[{{$item->data->title_head}}]</span>@endif{!! $item->title !!}</a>
                         @if($item->comment_count > 0)
                             <a href="#" class="reply_num xe-hidden-xs" title="Replies">{{ $item->comment_count }}</a>
                         @endif
@@ -445,7 +482,7 @@
                     </td>
                 @elseif ($columnName == 'writer')
                     <td class="author xe-hidden-xs">
-                        @if ($item->hasAuthor() && $config->get('anonymity') === false)
+                        @if ($item->hasAuthor() && $item->isNotAnonymity())
                             <a href="#"
                                data-toggle="xe-page-toggle-menu"
                                data-url="{{ route('toggleMenuPage') }}"
@@ -471,7 +508,7 @@
                     <span class="bd_ico_lock"><i class="xi-lock"></i><span class="xe-sr-only">secret</span></span>
                 @endif
                 @if (in_array('title', $skinConfig['listColumns']))
-                    <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">{!! $item->title !!}</a>
+                    <a href="{{$urlHandler->getShow($item, Request::all())}}" id="{{$columnName}}_{{$item->id}}" class="title_text">@if ($item->data->title_head != '')<span class="title-head title-head-{{$item->data->title_head}}">[{{$item->data->title_head}}]</span>@endif{!! $item->title !!}</a>
                 @endif
                 @if ($item->data->file_count > 0)
                     <span class="bd_ico_file"><i class="xi-paperclip"></i><span class="xe-sr-only">file</span></span>
@@ -481,7 +518,7 @@
                 @endif
                 <div class="more_info">
                     @if (in_array('writer', $skinConfig['listColumns']))
-                        @if ($item->hasAuthor() && $config->get('anonymity') === false)
+                        @if ($item->hasAuthor() && $item->isNotAnonymity())
                             <a href="#" class="mb_author"
                                data-toggle="xe-page-toggle-menu"
                                data-url="{{ route('toggleMenuPage') }}"

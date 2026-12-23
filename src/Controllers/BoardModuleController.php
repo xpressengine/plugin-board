@@ -70,7 +70,7 @@ use Xpressengine\User\UserInterface;
 class BoardModuleController extends Controller
 {
     /**
-     * @var string
+     * @var string|null
      */
     protected $instanceId;
 
@@ -90,7 +90,7 @@ class BoardModuleController extends Controller
     public $urlHandler;
 
     /**
-     * @var ConfigEntity
+     * @var ConfigEntity|null
      */
     public $config;
 
@@ -119,6 +119,12 @@ class BoardModuleController extends Controller
         $this->handler = $handler;
         $this->configHandler = $configHandler;
         $this->urlHandler = $urlHandler;
+
+        // Laravel can instantiate the controller to inspect middleware before a board route is matched.
+        if ($this->instanceId === null) {
+            return;
+        }
+
         $this->config = $configHandler->get($this->instanceId);
         if ($this->config !== null) {
             $urlHandler->setInstanceId($this->config->get('boardId'));
@@ -171,6 +177,8 @@ class BoardModuleController extends Controller
             $dynamicFieldsById[$fieldType->get('id')] = $fieldType;
         }
 
+        $titleHeadItems = $service->getTitleHeadItems($this->config);
+
         return XePresenter::makeAll('index', [
             'notices' => $notices,
             'paginate' => $paginate,
@@ -179,7 +187,8 @@ class BoardModuleController extends Controller
             'orders' => $orders,
             'dynamicFieldsById' => $dynamicFieldsById,
             'searchOptions' => $searchOptions,
-            'isWritable' => $isWritable
+            'isWritable' => $isWritable,
+            'titleHeadItems' => $titleHeadItems,
         ]);
     }
 
@@ -249,6 +258,8 @@ class BoardModuleController extends Controller
 
         $item->setCanonical($this->urlHandler->getShow($item));
 
+        $titleHeadItems = $service->getTitleHeadItems($this->config);
+
         return XePresenter::make('show', [
             'item' => $item,
             'thumb' => $thumb,
@@ -259,7 +270,85 @@ class BoardModuleController extends Controller
             'fieldTypes' => $fieldTypes,
             'dynamicFieldsById' => $dynamicFieldsById,
             'searchOptions' => $searchOptions,
-            'boardMoreItems' => $boardMoreItems
+            'boardMoreItems' => $boardMoreItems,
+            'titleHeadItems' => $titleHeadItems,
+        ]);
+    }
+
+    /**
+     * show
+     *
+     * @param BoardService           $service         board service
+     * @param Request                $request         request
+     * @param BoardPermissionHandler $boardPermission board permission handler
+     * @param string                 $menuUrl         first segment
+     * @param string                 $id              document id
+     * @return mixed
+     */
+    public function showModalByItemId(
+        BoardService $service,
+        Request $request,
+        BoardPermissionHandler $boardPermission,
+        $menuUrl,
+        $id
+    ) {
+        $user = Auth::user();
+
+        try {
+            $item = $service->getItem($id, $user, $this->config, $this->isManager());
+        } catch (GuestWrittenSecretDocumentException $e) {
+            return xe_redirect()->to($this->urlHandler->get('guest.id', [
+                'id' => $id,
+                'referrer' => app('url')->current(),
+            ]));
+        }
+
+        $identifyManager = app('xe.board.identify');
+        if ($service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
+            && Gate::denies(
+                BoardPermissionHandler::ACTION_READ,
+                new Instance($boardPermission->name($this->instanceId))
+            )
+        ) {
+            throw new AccessDeniedHttpException;
+        }
+
+        // if use consultation option Guest cannot create article
+        if ($this->config->get('useConsultation') === true
+            && $service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
+        ) {
+            throw new AccessDeniedHttpException;
+        }
+
+        // 글 조회수 증가
+        if ($item->display == Board::DISPLAY_VISIBLE) {
+            $this->handler->incrementReadCount($item, Auth::user());
+        }
+
+        $fieldTypes = $service->getFieldTypes($this->config);
+        $categories = $service->getCategoryItemsTree($this->config);
+        $searchOptions = $service->getSearchOptions($request);
+
+        $dynamicFieldsById = [];
+        foreach ($fieldTypes as $fieldType) {
+            $dynamicFieldsById[$fieldType->get('id')] = $fieldType;
+        }
+
+        $thumb = $this->handler->getThumb($item->id);
+
+        $item->setCanonical($this->urlHandler->getShow($item));
+
+        $titleHeadItems = $service->getTitleHeadItems($this->config);
+
+        return api_render('showModal', [
+            'item' => $item,
+            'thumb' => $thumb,
+            'currentItem' => $item,
+            'categories' => $categories,
+            'fieldTypes' => $fieldTypes,
+            'dynamicFieldsById' => $dynamicFieldsById,
+            'searchOptions' => $searchOptions,
+            'titleHeadItems' => $titleHeadItems,
         ]);
     }
 
@@ -433,10 +522,7 @@ class BoardModuleController extends Controller
         Validator $validator,
         BoardPermissionHandler $boardPermission
     ) {
-        if (Gate::denies(
-            BoardPermissionHandler::ACTION_CREATE,
-            new Instance($boardPermission->name($this->instanceId))
-        )) {
+        if (! $boardPermission->checkCreateAction($this->instanceId)) {
             throw new AccessDeniedHttpException;
         }
 
@@ -454,6 +540,8 @@ class BoardModuleController extends Controller
             $dynamicFieldsById[$fieldType->get('id')] = $fieldType;
         }
 
+        $titleHeadItems = $service->getTitleHeadItems($this->config);
+
         XeSEO::notExec();
 
         return XePresenter::makeAll('create', [
@@ -462,6 +550,7 @@ class BoardModuleController extends Controller
             'head' => '',
             'fieldTypes' => $fieldTypes,
             'dynamicFieldsById' => $dynamicFieldsById,
+            'titleHeadItems' => $titleHeadItems,
         ]);
     }
 
@@ -482,10 +571,7 @@ class BoardModuleController extends Controller
         BoardPermissionHandler $boardPermission,
         IdentifyManager $identifyManager
     ) {
-        if (Gate::denies(
-            BoardPermissionHandler::ACTION_CREATE,
-            new Instance($boardPermission->name($this->instanceId))
-        )) {
+        if (! $boardPermission->checkCreateAction($this->instanceId)) {
             throw new AccessDeniedHttpException;
         }
 
@@ -513,9 +599,11 @@ class BoardModuleController extends Controller
         // 유효성 체크
         $this->validate($request, $validator->getCreateRule(Auth::user(), $this->config));
 
-        // 공지 등록 권한 확인
-        if ($request->get('status') == Board::STATUS_NOTICE && $this->isManager() === false) {
-            throw new HaveNoWritePermissionHttpException(['name' => xe_trans('xe::notice')]);
+        // 공지 등록 확인
+        if ($request->get('status') == Board::STATUS_NOTICE) {
+            if ($this->isManager() === false) {
+                throw new HaveNoWritePermissionHttpException(['name' => xe_trans('xe::notice')]);
+            }
         }
 
         // 비밀글 등록 설정 확인
@@ -524,10 +612,14 @@ class BoardModuleController extends Controller
         }
 
         $item = $service->store($request, Auth::user(), $this->config, $identifyManager);
+        $redirectUrl = $this->getCustomRedirectUrl($request);
 
-        return XePresenter::redirect()
-            ->to($this->urlHandler->getShow($item, $request->query->all()))
-            ->setData(['item' => $item]);
+        if (is_null($redirectUrl)) {
+            $to = $this->urlHandler->getShow($item, $request->query->all());
+            $redirectUrl = XePresenter::redirect()->to($to)->setData(['item' => $item]);
+        }
+
+        return $redirectUrl;
     }
 
     /**
@@ -600,6 +692,8 @@ class BoardModuleController extends Controller
 
         $thumb = $this->handler->getThumb($item->id);
 
+        $titleHeadItems = $service->getTitleHeadItems($this->config);
+
         XeSEO::notExec();
 
         return XePresenter::make('edit', [
@@ -610,6 +704,7 @@ class BoardModuleController extends Controller
             'parent' => null,
             'fieldTypes' => $fieldTypes,
             'dynamicFieldsById' => $dynamicFieldsById,
+            'titleHeadItems' => $titleHeadItems,
         ]);
     }
 
@@ -666,8 +761,10 @@ class BoardModuleController extends Controller
         }
 
         // 공지 등록 권한 확인
-        if ($request->get('status') == Board::STATUS_NOTICE && $this->isManager() === false) {
-            throw new HaveNoWritePermissionHttpException(['name' => xe_trans('xe::notice')]);
+        if ($request->get('status') == Board::STATUS_NOTICE) {
+            if ($this->isManager() === false) {
+                throw new HaveNoWritePermissionHttpException(['name' => xe_trans('xe::notice')]);
+            }
         }
 
         // 비밀글 등록 설정 확인
@@ -676,13 +773,14 @@ class BoardModuleController extends Controller
         }
 
         $item = $service->update($item, $request, Auth::user(), $this->config, $identifyManager);
+        $redirectUrl = $this->getCustomRedirectUrl($request);
 
-        return XePresenter::redirect()->to(
-            $this->urlHandler->getShow(
-                $item,
-                $request->query->all()
-            )
-        )->setData(['item' => $item]);
+        if (is_null($redirectUrl)) {
+            $to = $this->urlHandler->getShow($item,$request->query->all());
+            $redirectUrl = XePresenter::redirect()->to($to)->setData(['item' => $item]);
+        }
+
+        return $redirectUrl;
     }
 
     /**
@@ -856,9 +954,13 @@ class BoardModuleController extends Controller
 
         $service->destroy($item, $this->config, $identifyManager);
 
-        return xe_redirect()->to(
-            $this->urlHandler->get('index', $request->query->all())
-        )->setData(['item' => $item]);
+        $redirectUrl = $this->getCustomRedirectUrl($request);
+        if (is_null($redirectUrl)) {
+            $to = $this->urlHandler->get('index', $request->query->all());
+            $redirectUrl = xe_redirect()->to($to)->setData(['item' => $item]);
+        }
+
+        return $redirectUrl;
     }
 
     /**
@@ -882,14 +984,15 @@ class BoardModuleController extends Controller
 
         // use page resolver
         $items = $service->getItems($request, $this->config, $id);
-
         $this->handler->trash($item, $this->config);
 
-        return xe_redirect()->to(
-            $this->urlHandler->get('index', $request->query->all())
-        )->setData([
-            'item' => $item,
-        ]);
+        $redirectUrl = $this->getCustomRedirectUrl($request);
+        if (is_null($redirectUrl)) {
+            $to = $this->urlHandler->get('index', $request->query->all());
+            $redirectUrl = xe_redirect()->to($to)->setData(['item' => $item]);
+        }
+
+        return $redirectUrl;
     }
 
     /**
@@ -1089,6 +1192,38 @@ class BoardModuleController extends Controller
     }
 
     /**
+     * get favorite user list
+     *
+     * @param Request $request request
+     * @param string  $menuUrl first segment
+     * @param string  $id      document id
+     * @return mixed
+     */
+    public function favoriteUserList(Request $request, $menuUrl, $id)
+    {
+        $startId = $request->get('startId');
+        $limit = $request->get('limit', 10);
+
+        $item = Board::division($this->instanceId)->findOrFail($id);
+        $query = $item->favoriteUsers()->when($startId, function($query, $startId) {
+            $query->where('id', '<', $startId);
+        });
+
+        $favoriteUsers = $query->orderBy('id', 'desc')->take($limit)->get();
+        $nextStartId = count($favoriteUsers) == $limit ? $favoriteUsers->last()->id : 0;
+
+        $favoriteUsers->each(function($favoriteUser) {
+            $favoriteUser->addVisible(['profileImage']);
+        });
+
+        return XePresenter::makeApi([
+            'item' => $item,
+            'list' => $favoriteUsers,
+            'nextStartId' => $nextStartId,
+        ]);
+    }
+
+    /**
      * is manager
      *
      * @return bool
@@ -1118,5 +1253,24 @@ class BoardModuleController extends Controller
         $title = strip_tags(html_entity_decode($title));
 
         return $title;
+    }
+
+    /**
+     * get custom redirect url
+     *
+     * @param Request $request
+     * @return mixed
+     */
+    private function getCustomRedirectUrl(Request $request)
+    {
+        if ($request->has('redirect_url') === true) {
+            if ($request->has('redirect_message') === true) {
+                \Session::flash('alert', ['type' => 'success', 'message' => $request->get('redirect_message')]);
+            }
+
+            return XePresenter::redirect()->to($request->get('redirect_url'));
+        }
+
+        return null;
     }
 }

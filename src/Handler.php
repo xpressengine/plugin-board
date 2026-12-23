@@ -18,11 +18,8 @@ use Xpressengine\Config\ConfigEntity;
 use Xpressengine\Counter\Counter;
 use Xpressengine\Database\Eloquent\Builder;
 use Xpressengine\Document\DocumentHandler;
-use Xpressengine\Document\Models\Document;
 use Xpressengine\Http\Request;
-use Xpressengine\Media\Models\Image;
 use Xpressengine\Media\Models\Media;
-use Xpressengine\Media\Repositories\ImageRepository;
 use Xpressengine\Plugins\Board\Exceptions\AlreadyExistFavoriteHttpException;
 use Xpressengine\Plugins\Board\Exceptions\NotFoundFavoriteHttpException;
 use Xpressengine\Plugins\Board\Models\Board;
@@ -38,7 +35,6 @@ use Xpressengine\Tag\Tag;
 use Xpressengine\Tag\TagHandler;
 use Xpressengine\User\Models\Guest;
 use Xpressengine\User\UserInterface;
-use Xpressengine\Storage\File as FileModel;
 use Xpressengine\Plugins\Comment\Handler as CommentHandler;
 
 /**
@@ -146,10 +142,12 @@ class Handler
         if (isset($args['type']) === false) {
             $args['type'] = BoardModule::getId();
         }
+
         $args['user_id'] = $user->getId();
         if ($args['user_id'] === null) {
             $args['user_id'] = '';
         }
+
         if (empty($args['writer'])) {
             $args['writer'] = $user->getDisplayName();
         }
@@ -157,11 +155,10 @@ class Handler
             $args['certify_key'] = '';
         }
 
-        if ($config->get('anonymity') === true) {
-            $args['writer'] = $config->get('anonymityName');
-            $args['user_type'] = Board::USER_TYPE_ANONYMITY;
-        }
+        // anonymity
+        AnonymityHandler::make()->procWhenAdd($args, $config);
 
+        // guest
         if ($user instanceof Guest) {
             $args['user_type'] = Board::USER_TYPE_GUEST;
         }
@@ -200,11 +197,17 @@ class Handler
         if (empty($args['allow_comment']) || ($args['allow_comment'] !== '1' && $args['allow_comment'] !== 1)) {
             $allowComment = 0;
         }
+
         $useAlarm = 1;
         if (empty($args['use_alarm']) || ($args['use_alarm'] !== '1' && $args['use_alarm'] !== 1)) {
             $useAlarm = 0;
         }
+
         $fileCount = count(\XeStorage::fetchByFileable($board->id));
+        $titleHead = '';
+        if (isset($args['title_head'])) {
+            $titleHead = $args['title_head'];
+        }
 
         $data = $board->boardData;
         if ($data === null) {
@@ -212,11 +215,15 @@ class Handler
                 'allow_comment' => $allowComment,
                 'use_alarm' => $useAlarm,
                 'file_count' => $fileCount,
+                'title_head' => $titleHead,
             ]);
         } else {
             $data->allow_comment = $allowComment;
             $data->use_alarm = $useAlarm;
             $data->file_count = $fileCount;
+            if (isset($args['title_head'])) {
+                $data->title_head = $titleHead;
+            }
         }
 
         $board->boardData()->save($data);
@@ -376,9 +383,15 @@ class Handler
     protected function setFiles(Board $board, array $args)
     {
         $fileIds = [];
+
         if (empty($args['_files']) === false) {
             $this->storage->sync($board->getKey(), $args['_files']);
         }
+
+        else if (empty($args['_files']) && count($board->getFileIds()) > 0) {
+            $this->storage->sync($board->getKey(), []);
+        }
+
         return $fileIds;
     }
 
@@ -406,9 +419,7 @@ class Handler
      */
     protected function setTags(Board $board, array $args)
     {
-        if (empty($args['_hashTags']) === false) {
-            $this->tag->set($board->getKey(), $args['_hashTags'], $board['instance_id']);
-        }
+        $this->tag->set($board->getKey(), $args['_hashTags'], $board['instance_id']);
     }
 
     /**
@@ -803,18 +814,35 @@ class Handler
         if ($request->get('writer') != null && $request->get('writer') !== '') {
             $query = $query->where('writer', $request->get('writer'));
         }
-        
+
         if ($request->get('user_id') !== null && $request->get('user_id') !== '') {
             $query = $query->where('user_id', $request->get('user_id'));
         }
 
-        if ($request->get('category_item_id') !== null && $request->get('category_item_id') !== '') {
+        if ($config->get('category') === true &&
+            $request->get('category_item_id') !== null &&
+            $request->get('category_item_id') !== ''
+        ) {
             $categoryItem = CategoryItem::find($request->get('category_item_id'));
             if ($categoryItem !== null) {
                 $targetCategoryItemIds = $categoryItem->descendants(false)->get()->pluck('id');
 
                 $query = $query->whereIn('board_category.item_id', $targetCategoryItemIds);
             }
+        }
+
+        if (
+            $config->get('useTitleHead') === true &&
+            $request->has('title_head') &&
+            $request->get('title_head') != ''
+        ) {
+            $query->leftJoin(
+                'board_data',
+                sprintf('%s.%s', $query->getQuery()->from, 'id'),
+                '=',
+                sprintf('%s.%s', 'board_data', 'target_id')
+            );
+            $query->where('board_data.title_head', $request->get('title_head'));
         }
 
         if ($request->get('start_created_at') != null && $request->get('start_created_at') !== '') {
@@ -862,16 +890,30 @@ class Handler
             $orderType = $config->get('orderType', '');
         }
 
-        if ($orderType == '') {
-            $query->orderBy('head', 'desc');
-        } elseif ($orderType == 'assent_count') {
-            $query->orderBy('assent_count', 'desc')->orderBy('head', 'desc');
-        } elseif ($orderType == 'recently_created') {
-            $query->orderBy(Board::CREATED_AT, 'desc')->orderBy('head', 'desc');
-        } elseif ($orderType == 'recently_updated') {
-            $query->orderBy(Board::UPDATED_AT, 'desc')->orderBy('head', 'desc');
-        }
+        $query->when($orderType, function ($query, $orderType) {
+            switch ($orderType) {
+                case 'assent_count':    // 좋아요 수
+                    $query->orderBy('assent_count', 'desc');
+                    break;
 
+                case 'recently_created': // 최근 생성순
+                    $query->orderBy(Board::CREATED_AT, 'desc');
+                    break;
+
+                case 'recently_updated': // 최근 수정순
+                    $query->orderBy(Board::UPDATED_AT, 'desc');
+                    break;
+
+                case 'read_count':  // 조회수
+                    $query->orderBy('read_count', 'desc');
+                    break;
+
+                default:
+                    break;
+            }
+        });
+
+        $query->orderBy('head', 'desc');
         $query->getProxyManager()->orders($query->getQuery(), $request->all());
 
         return $query;
@@ -888,6 +930,7 @@ class Handler
             ['value' => 'assent_count', 'text' => 'board::assentOrder'],
             ['value' => 'recently_created', 'text' => 'board::recentlyCreated'],
             ['value' => 'recently_updated', 'text' => 'board::recentlyUpdated'],
+            ['value' => 'read_count', 'text' => 'board::read_count']
         ];
     }
 
@@ -904,9 +947,15 @@ class Handler
             $this->readCounter->add($board->id, $user);
         }
 
-        $board->read_count = $this->readCounter->getPoint($board->id);
-        $board->timestamps = false;
-        $board->save();
+        $readCount = $this->readCounter->getPoint($board->id);
+
+        $tempBoard = new Board;
+        $tempBoard->timestamps = false;
+        $tempBoard->where('id', $board->id)->update([
+            'read_count' => $readCount
+        ]);
+
+        $board->read_count = $readCount;
     }
 
     /**
@@ -1073,43 +1122,57 @@ class Handler
     public function pageResolver(Builder $query, ConfigEntity $config, $id)
     {
         $clone = clone $query;
+
         /** @var Board $model */
         $model = Board::division($config->get('boardId'));
         $doc = $model->find($id);
 
         $orders = $clone->getQuery()->orders;
+
         $clone->where(function ($clone) use ($orders, $doc) {
             $orderCount = count($orders);
 
+            $fromTableName = $clone->getQuery()->from;
+            $tableColumns = array_map('strtolower', \DB::getSchemaBuilder()->getColumnListing($fromTableName));
+
             for ($i=0; $i<$orderCount; $i++) {
-                $clone->Orwhere(function ($clone) use ($orders, $doc, $i) {
+                $clone->Orwhere(function ($clone) use ($orders, $doc, $i, $tableColumns) {
                     if ($i != 0) {
                         for ($j=0; $j<$i; $j++) {
                             $op = '=';
-                            if ($clone->getQuery()->getConnection()->getSchemaBuilder()->hasColumn($clone->getQuery()->from, $orders[$j]['column'])) {
+
+                            if (in_array(strtolower($orders[$j]['column']), $tableColumns) === true) {
                                 $clone->where($orders[$j]['column'], $op, $doc->{$orders[$j]['column']});
-                            } else {
+                            }
+
+                            else {
                                 $params = [
                                    $orders[$j]['column'] => [$doc->{$orders[$j]['column']}, $op]
                                 ];
+
                                 $clone->getProxyManager()->wheres($clone->getQuery(), $params);
                             }
                         }
                     }
 
-                        $op = '>=';
-                        if ($orders[$i]['direction'] == 'asc') {
-                            $op = '<=';
-                        }
+                    $op = '>=';
 
-                        if ($clone->getQuery()->getConnection()->getSchemaBuilder()->hasColumn($clone->getQuery()->from, $orders[$i]['column'])) {
-                            $clone->where($orders[$i]['column'], $op, $doc->{$orders[$i]['column']});
-                        } else {
-                            $params = [
-                                $orders[$i]['column'] => [$doc->{$orders[$i]['column']}, $op]
-                            ];
-                            $clone->getProxyManager()->wheres($clone->getQuery(), $params);
-                        }
+                    if ($orders[$i]['direction'] == 'asc') {
+                        $op = '<=';
+                    }
+
+
+                    if (in_array(strtolower($orders[$i]['column']), $tableColumns) === true) {
+                        $clone->where($orders[$i]['column'], $op, $doc->{$orders[$i]['column']});
+                    }
+
+                    else {
+                        $params = [
+                            $orders[$i]['column'] => [$doc->{$orders[$i]['column']}, $op]
+                        ];
+
+                        $clone->getProxyManager()->wheres($clone->getQuery(), $params);
+                    }
                 });
             }
         });

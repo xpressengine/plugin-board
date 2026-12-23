@@ -10,11 +10,11 @@
                     @elseif($config->get('category') == true && $item->boardCategory !== null)
                         <span class="category">{{ xe_trans($item->boardCategory->getWord()) }}</span>
                     @endif
-                    <h1><a href="{{ $urlHandler->getShow($item) }}">{!! $item->title !!}</a></h1>
+                    <h1><a href="{{ $urlHandler->getShow($item) }}">@if ($item->data->title_head != '')<span class="title-head title-head-{{$item->data->title_head}}">[{{$item->data->title_head}}]</span>@endif{!! $item->title !!}</a></h1>
 
                     <div class="more_info">
                         <!-- [D] 클릭시 클래스 on 적용 -->
-                        @if ($item->hasAuthor() && $config->get('anonymity') === false)
+                        @if ($item->hasAuthor() && $item->isNotAnonymity())
                             <span class="xe-dropdown">
                                 <a href="{{ sprintf('/@%s', $item->getUserId()) }}" class="mb_autohr"
                                    data-toggle="xe-page-toggle-menu"
@@ -86,7 +86,9 @@
                     @endif
 
                     @if (Auth::check() === true)
-                        <a href="#" data-url="{{$urlHandler->get('favorite', ['id' => $item->id])}}" class="bd_ico bd_favorite @if($item->favorite !== null) on @endif __xe-bd-favorite"><i class="xi-star"></i><span class="xe-sr-only">{{ trans('board::favorite') }}</span></a>
+                        <a href="#" data-url="{{$urlHandler->get('favorite', ['id' => $item->id])}}" class="bd_ico bd_favorite @if($item->favoriteUsers->contains(Auth::id())) on @endif __xe-bd-favorite">
+                            <i class="xi-star"></i><span class="xe-sr-only">{{ trans('board::favorite') }}</span>
+                        </a>
                     @endif
 
                     {!! uio('share', [

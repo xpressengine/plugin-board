@@ -3,6 +3,8 @@
 {{ XeFrontend::js('assets/core/common/js/draft.js')->appendTo('head')->load() }}
 {{ XeFrontend::css('assets/core/common/css/draft.css')->load() }}
 
+@inject('anonymityHandler', 'Xpressengine\Plugins\Board\AnonymityHandler')
+
 @if($config->get('useTag') === true)
 {{ XeFrontend::js('plugins/board/assets/js/BoardTags.js')->appendTo('body')->load() }}
 @endif
@@ -25,6 +27,15 @@
                 'items' => $categories,
                 ]) !!}
                 @endif
+
+                @if($config->get('useTitleHead') == true)
+                    {!! uio('uiobject/board@select', [
+                    'name' => 'title_head',
+                    'label' => xe_trans('board::titleHead'),
+                    'value' => Request::old('title_head'),
+                    'items' => $titleHeadItems,
+                    ]) !!}
+                @endif
             </div>
             <div class="write_title">
                 {!! uio('titleWithSlug', [
@@ -35,7 +46,7 @@
                 ]) !!}
             </div>
         </div>
-        @elseif($columnName === 'content')           
+        @elseif($columnName === 'content')
         <div class="write_body">
             <div class="write_form_editor">
                 {!! editor($config->get('boardId'), [
@@ -97,6 +108,22 @@
                     </label>
                     @endif
 
+                    {{-- anonymity (익명) --}}
+                    @if ($anonymityHandler->isActivatedChoose($config->get('anonymity')))
+                    <label class="xe-label">
+                        <input
+                            type="checkbox"
+                            class="xf-check-item__input"
+                            id="xf-check-item__anonymity"
+                            name="allow_anonymity"
+                            value="1"
+                        >
+
+                        <span class="xe-input-helper"></span>
+                        <span class="xe-label-text">{{xe_trans('board::anonymity')}}</span>
+                    </label>
+                    @endif
+
                     @if (Auth::check() === true)
                     <label class="xe-label">
                         <input type="checkbox" name="use_alarm" value="1" @if($config->get('newCommentNotice') == true) checked="checked" @endif >
@@ -113,7 +140,8 @@
                     </label>
                     @endif
 
-                    @if($isManager === true)
+                    {{-- notice --}}
+                    @if ($isManager === true && $config->get('noticePost', true))
                     <label class="xe-label">
                         <input type="checkbox" name="status" value="{{\Xpressengine\Document\Models\Document::STATUS_NOTICE}}">
                         <span class="xe-input-helper"></span>

@@ -14,6 +14,8 @@
 namespace Xpressengine\Plugins\Board\Controllers;
 
 use App\Http\Sections\EditorSection;
+use Illuminate\Support\Arr;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use XeDB;
 use Redirect;
 use XePresenter;
@@ -28,11 +30,15 @@ use Xpressengine\Category\CategoryHandler;
 use Xpressengine\Http\Request;
 use Xpressengine\Menu\Models\MenuItem;
 use Xpressengine\Plugins\Board\BoardPermissionHandler;
+use Xpressengine\Plugins\Board\Components\UIObjects\Share\ShareUIObject;
 use Xpressengine\Plugins\Board\ConfigHandler;
 use Xpressengine\Plugins\Board\Exceptions\NotFoundConfigHttpException;
 use Xpressengine\Plugins\Board\Handler;
 use Xpressengine\Plugins\Board\InstanceManager;
 use Xpressengine\Plugins\Board\Models\Board;
+use Xpressengine\Plugins\Board\Plugin\Settings\GlobalTabMenus;
+use Xpressengine\Plugins\Board\Plugin\Settings\InstanceTabMenus;
+use Xpressengine\Plugins\Board\TabMenu;
 use Xpressengine\Plugins\Board\UrlHandler;
 use Xpressengine\Plugins\Board\Components\Modules\BoardModule;
 use Xpressengine\Plugins\Comment\Exceptions\InvalidArgumentException;
@@ -40,7 +46,6 @@ use Xpressengine\Routing\InstanceRouteHandler;
 use Xpressengine\Routing\RouteRepository;
 use Xpressengine\User\Models\Guest;
 use Xpressengine\User\Models\User;
-use Xpressengine\Plugins\Comment\ManageSection as CommentSection;
 
 /**
  * BoardSettingsController
@@ -121,8 +126,6 @@ class BoardSettingsController extends Controller
 
         $toggleMenuSection = new ToggleMenuSection(BoardModule::getId());
 
-        Session::flash('alert', ['type' => 'success', 'message' => xe_trans('xe::processed')]);
-
         return $this->presenter->make('global.config', [
             'config' => $config,
             'perms' => $perms,
@@ -200,6 +203,40 @@ class BoardSettingsController extends Controller
     }
 
     /**
+     * global board share menu
+     *
+     * @return mixed|\Xpressengine\Presenter\Presentable
+     */
+    public function editGlobalShareMenu()
+    {
+        $shareMenuSection = new ToggleMenuSection(ShareUIObject::getId());
+
+        return $this->presenter->make('global.shareMenu', [
+            'shareMenuSection' => $shareMenuSection,
+        ]);
+    }
+
+    /**
+     * edit global another
+     *
+     * @param string $target
+     * @return mixed|\Xpressengine\Presenter\Presentable
+     */
+    public function editGlobal(string $target)
+    {
+        /** @var TabMenu $menu */
+        $menu = Arr::get(GlobalTabMenus::all(), $target);
+
+        if (($menu instanceof TabMenu) === false || $menu->isSetContent() === false) {
+            throw new NotFoundHttpException;
+        }
+
+        return $this->presenter->make('global._frame', [
+            '_active' => $target,
+        ]);
+    }
+
+    /**
      * edit
      *
      * @param CaptchaManager $captcha Captcha manager
@@ -212,7 +249,7 @@ class BoardSettingsController extends Controller
 
         $sortListColumns = $this->configHandler->getSortListColumns($config);
         $sortFormColumns = $this->configHandler->getSortFormColumns($config);
-        
+
         $dynamicFields = [];
         $fieldTypes = $this->configHandler->getDynamicFields($config);
         foreach ($fieldTypes as $fieldType) {
@@ -264,6 +301,8 @@ class BoardSettingsController extends Controller
         }
 
         // 상위 설정 따름 처리로 disable 된 항목 제거
+        $unsetKeys = [];
+
         foreach ($config->getPureAll() as $key => $value) {
             // 기본 설정이 아닌 항목 예외 처리
             if (in_array($key, [
@@ -273,13 +312,15 @@ class BoardSettingsController extends Controller
             }
             if ($config->getParent()->get($key) !== null && isset($inputs[$key]) === false) {
                 unset($config[$key]);
+                $unsetKeys[] = $key;
             }
         }
 
-        $this->instanceManager->updateConfig($config->getPureAll());
+        $this->instanceManager->updateConfig($config->getPureAll(), $unsetKeys);
 
         return redirect()->to($this->urlHandler->managerUrl('config', ['boardId' => $boardId]));
     }
+
 
     /**
      * store category
@@ -348,6 +389,28 @@ class BoardSettingsController extends Controller
         $boardPermission->set($request, $boardId);
 
         return redirect()->to($this->urlHandler->managerUrl('permission', ['boardId' => $boardId]));
+    }
+
+    /**
+     * edit instance(module)'s another
+     *
+     * @param $target
+     * @param $boardId
+     * @return mixed|\Xpressengine\Presenter\Presentable
+     */
+    public function edit($target, $boardId)
+    {
+        /** @var TabMenu $menu */
+        $menu = Arr::get(InstanceTabMenus::all(), $target);
+
+        if (($menu instanceof TabMenu) === false || $menu->isSetContent() === false) {
+            throw new NotFoundHttpException();
+        }
+
+        return $this->presenter->make('module._frame', [
+            '_active' => $target,
+            'boardId' => $boardId,
+        ]);
     }
 
     /**
@@ -477,6 +540,22 @@ class BoardSettingsController extends Controller
     }
 
     /**
+     * edit share menu
+     *
+     * @param $boardId
+     * @return mixed|\Xpressengine\Presenter\Presentable
+     */
+    public function editShareMenu(string $boardId)
+    {
+        $shareMenuSection = new ToggleMenuSection(ShareUIObject::getId(), $boardId);
+
+        return $this->presenter->make('module.shareMenu', [
+            'boardId' => $boardId,
+            'shareMenuSection' => $shareMenuSection,
+        ]);
+    }
+
+    /**
      * document manager
      *
      * @param Request         $request         request
@@ -490,14 +569,22 @@ class BoardSettingsController extends Controller
         $instances = [];
         $instanceIds = [];
         $urls = [];
-        $instanceRoutes = $routeRepository->fetchByModule(BoardModule::getId());
+
+        $instanceRoutes = new \Illuminate\Database\Eloquent\Collection(
+            $routeRepository->fetchByModule(BoardModule::getId())
+        );
+
+        $instanceRoutes->load('MenuItem', 'MenuItem.menu');
+
         foreach ($instanceRoutes as $route) {
             $instanceIds[] = $route->instance_id;
             $urls[$route->instance_id] = $route->url;
 
             $instances[] = [
                 'id' => $route->instance_id,
-                'name' => $route->url,
+                'url' => $route->url,
+                'title' => xe_trans(optional($route->MenuItem)->title),
+                'menu_title' => optional($route->MenuItem->menu)->title
             ];
         }
 
@@ -881,18 +968,21 @@ class BoardSettingsController extends Controller
 
         //작성자 ID 검색
         if ($request->get('search_target') == 'writerId') {
-            $writers = \XeUser::where(
-                'email',
-                'like',
-                '%' . $request->get('search_keyword') . '%'
-            )->selectRaw('id')->get();
+            $writerId = $request->get('search_keyword');
 
-            $writerIds = [];
-            foreach ($writers as $writer) {
-                $writerIds[] = $writer['id'];
-            }
+            $writers = \XeUser::where(function($query) use($writerId) {
+                return $query
+                    ->where('email', 'like', '%' . $writerId . '%')
+                    ->orWhere('login_id', 'like', '%' . $writerId . '%');
+            })->get();
 
-            $query = $query->whereIn('user_id', $writerIds);
+            $query = $query->whereIn('user_id', $writers->pluck('id')->toArray())
+                ->where('user_type', Board::USER_TYPE_USER);
+        }
+
+        //작성자 ID 검색
+        if ($request->get('search_target') == 'ip') {
+            $query = $query->where('ipaddress', 'like', sprintf('%%%s%%', $request->get('search_keyword')));
         }
 
         //필터 검색

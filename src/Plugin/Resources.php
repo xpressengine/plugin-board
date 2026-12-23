@@ -19,6 +19,10 @@ use Xpressengine\Config\ConfigManager;
 use Xpressengine\DynamicField\DynamicFieldHandler;
 use Xpressengine\Permission\Instance;
 use Xpressengine\Plugins\Board\BoardPermissionHandler;
+use Xpressengine\Plugins\Board\Commands\ArticleList;
+use Xpressengine\Plugins\Board\Commands\GalleryBoardSkinMake;
+use Xpressengine\Plugins\Board\Commands\XeGalleryBoardSkinMake;
+use Xpressengine\Plugins\Board\Commands\XeWebzineBoardSkinMake;
 use Xpressengine\Plugins\Board\Components\Skins\Board\XEDefault\XEDefault;
 use Xpressengine\Plugins\Board\Components\UIObjects\NewTitle\NewTitleUIObject;
 use Xpressengine\Plugins\Board\ConfigHandler;
@@ -38,6 +42,7 @@ use Xpressengine\Plugins\Board\Components\ToggleMenus\Shares\CopyItem;
 use Xpressengine\Plugins\Board\Components\ToggleMenus\Shares\FacebookItem;
 use Xpressengine\Plugins\Board\Components\ToggleMenus\Shares\LineItem;
 use Xpressengine\Plugins\Board\Components\ToggleMenus\Shares\TwitterItem;
+use Xpressengine\Plugins\Board\TabMenuHandler;
 use Xpressengine\Plugins\Board\UrlHandler;
 use Xpressengine\Plugins\Board\Validator;
 use Xpressengine\Plugins\Board\Commands\BoardSkinMake;
@@ -220,6 +225,8 @@ class Resources
             return $instance;
         });
         $app->alias(BoardService::class, 'xe.board.service');
+
+        TabMenuHandler::boot();
     }
 
     /**
@@ -257,6 +264,11 @@ class Resources
     {
         $commands = [
             BoardSkinMake::class,
+            GalleryBoardSkinMake::class,
+            XeGalleryBoardSkinMake::class,
+            XeWebzineBoardSkinMake::class,
+            ArticleList\CommonSkinMake::class,
+            ArticleList\GallerySkinMake::class,
         ];
 
         Artisan::starting(function ($artisan) use ($commands) {
@@ -299,6 +311,36 @@ class Resources
                 if ($boardConfig !== null) {
                     $boardConfig->set('formColumns', $configHandler->getSortFormColumns($boardConfig));
                     XeConfig::modify($boardConfig);
+                }
+            }
+        );
+
+        intercept(
+            DynamicFieldHandler::class . '@drop',
+            'board@commonSkin::dropDynamicField',
+            function ($func, ConfigEntity $config) {
+                $func($config);
+
+                // remove prefix name of group
+                $instanceId = str_replace('documents_', '', $config->get('group'));
+
+                /** @var \Xpressengine\Plugins\Board\ConfigHandler $configHandler */
+                $configHandler = app('xe.board.config');
+                $boardConfig = $configHandler->get($instanceId);
+
+                if ($boardConfig !== null) {
+                    $sortFormColumns = $configHandler->getSortFormColumns($boardConfig);
+                    $sortListColumns = $configHandler->getSortListColumns($boardConfig);
+
+                    $boardConfig->set('formColumns', $sortFormColumns);
+                    $boardConfig->set('sortFormColumns', $sortFormColumns);
+                    $boardConfig->set('listColumns', $sortListColumns);
+
+                    if ($dynamicFieldId = $config->get('id')) {
+                        $boardConfig->set($dynamicFieldId, null);
+                    }
+
+                    app(InstanceManager::class)->updateConfig($boardConfig->getPureAll());
                 }
             }
         );
@@ -395,5 +437,25 @@ class Resources
                 abort(500, xe_trans('comment::notAllowedComment'));
             }
         });
+    }
+
+    /**
+     * boot Instance board's Tab menus
+     *
+     * @return void
+     */
+    public static function bootInstanceTabMenus()
+    {
+        Settings\InstanceTabMenus::boot();
+    }
+
+    /**
+     * boot global board's Tab Mnues
+     *
+     * @return void
+     */
+    public static function bootGlobalTabMenus()
+    {
+        Settings\GlobalTabMenus::boot();
     }
 }

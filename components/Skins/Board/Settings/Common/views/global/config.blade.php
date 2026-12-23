@@ -1,18 +1,20 @@
-@section('page_title')
-    <h2>{{xe_trans('board::boardDetailConfigures')}}</h2>
+@inject('anonymityHandler', 'Xpressengine\Plugins\Board\AnonymityHandler')
+
+    @section('page_title')
+    <h2>{{xe_trans($_activeMenu->getTitle())}}</h2>
     @endsection
 
     @section('page_description')
     @endsection
 
-            <!-- Main content -->
+    <!-- Main content -->
     <div class="row">
         <div class="col-sm-12">
             <div class="panel-group">
                 <div class="panel">
                     <div class="panel-heading">
                         <div class="pull-left">
-                            <h3 class="panel-title">{{xe_trans('board::boardDetailConfigures')}}</h3>
+                            <h3 class="panel-title">{{xe_trans($_activeMenu->getTitle())}}</h3>
                         </div>
                     </div>
                     <form method="post" id="board_manage_form" action="{!! $urlHandler->managerUrl('global.config.update') !!}">
@@ -83,6 +85,29 @@
                                             <div class="col-sm-6">
                                                 <div class="form-group">
                                                     <div class="clearfix">
+                                                        <label>{{xe_trans('board::titleHead')}} <small>{{xe_trans('board::titleHeadDescription')}} </small></label>
+                                                    </div>
+                                                    <select id="" name="useTitleHead" class="form-control">
+                                                        <option value="true" {!! $config->get('useTitleHead') == true ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
+                                                        <option value="false" {!! $config->get('useTitleHead') == false ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-sm-6">
+                                                <div class="form-group">
+                                                    <div class="clearfix">
+                                                        <label>{{xe_trans('board::titleHeadItem')}} <small>{{xe_trans('board::titleHeadItemDescription')}} </small></label>
+                                                    </div>
+                                                    <input type="text" name="titleHeadItem" class="form-control" value="{{ Request::old('titleHeadItem', $config->get('titleHeadItem')) }}" />
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-sm-6">
+                                                <div class="form-group">
+                                                    <div class="clearfix">
                                                         <label>{{xe_trans('xe::recommend')}} </label>
                                                     </div>
                                                     <select id="" name="assent" class="form-control">
@@ -112,8 +137,9 @@
                                                         <label>{{xe_trans('board::anonymityUse')}} <small>{{ xe_trans('board::anonymityUseDescription') }}</small></label>
                                                     </div>
                                                     <select id="" name="anonymity" class="form-control">
-                                                        <option value="true" {!! $config->get('anonymity') == true ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
-                                                        <option value="false" {!! $config->get('anonymity') == false ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
+                                                        <option value="use" {!! $anonymityHandler->isActivatedUse($config->get('anonymity')) ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
+                                                        <option value="choose" {!! $anonymityHandler->isActivatedChoose($config->get('anonymity')) ? 'selected="selected"' : '' !!} >{{xe_trans('board::chooseByUser')}}</option>
+                                                        <option value="disuse" {!! $anonymityHandler->isActivatedDisuse($config->get('anonymity')) ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
                                                     </select>
                                                 </div>
                                             </div>
@@ -251,6 +277,21 @@
                                             <div class="col-sm-6">
                                                 <div class="form-group">
                                                     <div class="clearfix">
+                                                        <label>{{xe_trans('board::noticePost')}} </label>
+                                                    </div>
+
+                                                    <select id="" name="noticePost" class="form-control">
+                                                        <option value="true" {!! $config->get('noticePost', true) == true ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
+                                                        <option value="false" {!! $config->get('noticePost', true) == false ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-sm-6">
+                                                <div class="form-group">
+                                                    <div class="clearfix">
                                                         <label>{{xe_trans('board::useApprove')}} </label>
                                                     </div>
                                                     <select id="" name="useApprove" class="form-control">
@@ -259,9 +300,7 @@
                                                     </select>
                                                 </div>
                                             </div>
-                                        </div>
 
-                                        <div class="row">
                                             <div class="col-sm-6">
                                                 <div class="form-group">
                                                     <div class="clearfix">

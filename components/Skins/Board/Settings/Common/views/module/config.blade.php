@@ -1,3 +1,5 @@
+@inject('anonymityHandler', 'Xpressengine\Plugins\Board\AnonymityHandler')
+
 @section('page_title')
     <h2>{{xe_trans('board::boardDetailConfigures')}}</h2>
 @endsection
@@ -81,7 +83,7 @@
                                                         </select>
                                                     </div>
                                                     <div class="col-sm-3">
-                                                        <button type="button" class="btn btn-default pull-right" data-href="{{ route('manage.category.show', ['id' => '']) }}" @if($config->get('category') == false) disabled="disabled" @endif>{{xe_trans('xe::categoryManage')}}</button>
+                                                        <button type="button" class="btn btn-default pull-right" data-href="{{ route('manage.category.show', ['id' => '']) }}" @if($config->get('category') == false) disabled="disabled" @endif>{{xe_trans('board::categoryManage')}}</button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -109,6 +111,39 @@
                                                     </div>
                                                 </div>
 
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-sm-6">
+                                            <div class="form-group">
+                                                <div class="clearfix">
+                                                    <label>{{xe_trans('board::titleHead')}} <small>{{xe_trans('board::titleHeadDescription')}} </small></label>
+                                                    <div class="checkbox pull-right">
+                                                        <label>
+                                                            <input type="checkbox" class="inheritCheck" data-target="useTitleHead" @if($config->getPure('useTitleHead') === null) checked="checked" @endif />{{ xe_trans('xe::inheritMode') }}
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                                <select id="" name="useTitleHead" class="form-control" @if($config->getPure('useTitleHead') === null) disabled="disabled" @endif>
+                                                    <option value="true" {!! $config->get('useTitleHead') == true ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
+                                                    <option value="false" {!! $config->get('useTitleHead') == false ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-sm-6">
+                                            <div class="form-group">
+                                                <div class="clearfix">
+                                                    <label>{{xe_trans('board::titleHeadItem')}} <small>{{xe_trans('board::titleHeadItemDescription')}} </small></label>
+                                                    <div class="checkbox pull-right">
+                                                        <label>
+                                                            <input type="checkbox" class="inheritCheck" data-target="titleHeadItem" @if($config->getPure('titleHeadItem') === null) checked="checked" @endif />{{ xe_trans('xe::inheritMode') }}
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                                <input type="text" name="titleHeadItem" class="form-control" @if($config->getPure('titleHeadItem') === null) disabled="disabled" @endif value="{{ Request::old('titleHeadItem', $config->get('titleHeadItem')) }}" />
                                             </div>
                                         </div>
                                     </div>
@@ -160,9 +195,11 @@
                                                         </label>
                                                     </div>
                                                 </div>
+
                                                 <select id="" name="anonymity" class="form-control" @if($config->getPure('anonymity') === null) disabled="disabled" @endif>
-                                                    <option value="true" {!! $config->get('anonymity') == true ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
-                                                    <option value="false" {!! $config->get('anonymity') == false ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
+                                                    <option value="use" {!! $anonymityHandler->isActivatedUse($config->get('anonymity')) ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
+                                                    <option value="choose" {!! $anonymityHandler->isActivatedChoose($config->get('anonymity')) ? 'selected="selected"' : '' !!} >{{xe_trans('board::chooseByUser')}}</option>
+                                                    <option value="disuse" {!! $anonymityHandler->isActivatedDisuse($config->get('anonymity')) ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
                                                 </select>
                                             </div>
                                         </div>
@@ -351,6 +388,25 @@
                                         <div class="col-sm-6">
                                             <div class="form-group">
                                                 <div class="clearfix">
+                                                    <label>{{xe_trans('board::noticePost')}}</label>
+                                                    <div class="checkbox pull-right">
+                                                        <label>
+                                                            <input type="checkbox" class="inheritCheck" data-target="noticePost" @if($config->getPure('noticePost') === null) checked="checked" @endif />{{ xe_trans('xe::inheritMode') }}
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                                <select id="" name="noticePost" class="form-control" @if($config->getPure('noticePost') === null) disabled="disabled" @endif>
+                                                    <option value="true" {!! $config->get('noticePost', true) == true ? 'selected="selected"' : '' !!} >{{xe_trans('xe::use')}}</option>
+                                                    <option value="false" {!! $config->get('noticePost', true) == false ? 'selected="selected"' : '' !!} >{{xe_trans('xe::disuse')}}</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-sm-6">
+                                            <div class="form-group">
+                                                <div class="clearfix">
                                                     <label>{{xe_trans('board::useApprove')}}</label>
                                                     <div class="checkbox pull-right">
                                                         <label>
@@ -364,9 +420,7 @@
                                                 </select>
                                             </div>
                                         </div>
-                                    </div>
 
-                                    <div class="row">
                                         <div class="col-sm-6">
                                             <div class="form-group">
                                                 <div class="clearfix">
@@ -453,7 +507,7 @@
                                     </div>
                                 </div>
                             </div>
-                            
+
                             <div class="panel">
                                 <div class="panel-body">
                                     <div class="row">
@@ -463,7 +517,7 @@
                                                     <label>목록 출력 설정</label>
                                                 </div>
                                             </div>
-                                            
+
                                             @foreach ($sortListColumns as $column)
                                                 <div class="checkbox-inline">
                                                     <label>
@@ -564,10 +618,10 @@
                 $(ui.item.context).css("display", "table-row");
             }
         }).disableSelection();
-        
+
         $('#board_manage_form').bind('submit', function (e) {
             var $form = $(this)
-            
+
             $('.__board-sort-lists').each(function () {
                 if ($(this).prop('checked') === true) {
                     $form.append($('<input type="hidden" name="listColumns[]">').val($(this).val()))

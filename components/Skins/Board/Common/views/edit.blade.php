@@ -24,6 +24,14 @@
                 'items' => $categories,
                 ]) !!}
                 @endif
+                @if($config->get('useTitleHead') == true)
+                    {!! uio('uiobject/board@select', [
+                    'name' => 'title_head',
+                    'label' => xe_trans('board::titleHead'),
+                    'value' => Request::old('title_head', $item->data->title_head),
+                    'items' => $titleHeadItems,
+                    ]) !!}
+                @endif
             </div>
             <div class="write_title">
                 {!! uio('titleWithSlug', [
@@ -106,7 +114,8 @@
                     </label>
                     @endif
 
-                    @if($isManager === true)
+                    {{-- notice --}}
+                    @if ($isManager === true && $config->get('noticePost', true))
                     <label class="xe-label">
                         <input type="checkbox" name="status" value="{{$item::STATUS_NOTICE}}" @if($item->status == $item::STATUS_NOTICE) checked="checked" @endif>
                         <span class="xe-input-helper"></span>
