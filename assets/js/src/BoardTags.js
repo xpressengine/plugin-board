@@ -1,93 +1,116 @@
-import Vue from 'vue'
-import VueTagsInput from '@johmun/vue-tags-input'
+/* global customElements, HTMLElement */
+;(function () {
+  if (customElements.get('xe-board-tags')) return
+  let sequence = 0
 
-/* global XE */
-
-window.jQuery(function ($) {
-  const $container = $('.__xe-board-tag')
-  const $form = $container.closest('form')
-  const vm = new Vue({
-    el: '.__xe-board-tag',
-    components: {
-      VueTagsInput
-    },
-
-    data () {
-      return {
-        tag: '',
-        tags: [],
-        autocompleteItems: [],
-        searchItem: null,
-        addOnKey: [13, 44],
-        separators: [',' ]
+  class BoardTags extends HTMLElement {
+    connectedCallback () {
+      if (this.input) {
+        this.form = this.input.form
+        this.form?.addEventListener('reset', this.resetTags)
+        return
       }
-    },
-
-    methods: {
-      update (newTags) {
-        this.autocompleteItems = []
-        this.tags = newTags
-      },
-      initItems () {
-        const tags = $container.data('tags')
-        // console.debug('initItems', $container.data('tags'))
-        if (tags) {
-          $container.data('tags').forEach(val => {
-            this.tags.push({text: val})
-          })
+      if (!this.querySelector('input')) {
+        document.addEventListener('DOMContentLoaded', () => {
+          if (this.isConnected) this.connectedCallback()
+        }, { once: true })
+        return
+      }
+      const input = this.input = this.querySelector('input')
+      const list = this.list = document.createElement('datalist')
+      list.id = `xe-board-suggestions-${++sequence}`
+      input.setAttribute('list', list.id)
+      this.append(list)
+      this.tags = new Map()
+      const initial = JSON.parse(this.dataset.tags)
+      this.resetTags = () => {
+        this.clearSearch()
+        for (const tag of this.tags.keys()) this.removeTag(tag)
+        initial.forEach(tag => this.addTag(tag))
+      }
+      this.resetTags()
+      this.form = input.form
+      this.form?.addEventListener('reset', this.resetTags)
+      input.addEventListener('keydown', event => {
+        if (event.isComposing || event.keyCode === 229) return
+        if (event.key === 'Enter' || event.key === ',') {
+          event.preventDefault()
+          this.commit()
+        } else if (event.key === 'Backspace' && !input.value && this.tags.size) {
+          this.removeTag(Array.from(this.tags.keys()).pop())
         }
-
-        const url = XE.config.getters['router/origin'] + $container.data('url')
-        this.searchItem = XE.Utils.debounce((keyword) => {
-          window.XE.ajax({
-            url: url,
-            data: {
-              string: keyword
-            },
+      })
+      input.addEventListener('input', event => {
+        if (event.isComposing) return
+        const parts = input.value.split(',')
+        input.value = parts.pop()
+        parts.forEach(tag => this.addTag(tag))
+        this.clearSearch()
+        const keyword = input.value.trim()
+        if (!keyword) return
+        this.timer = setTimeout(() => {
+          const xe = window.XE
+          this.request = xe.ajax({
+            url: xe.config.getters['router/origin'] + this.dataset.url,
             type: 'get',
             dataType: 'json',
-            success: (res) => {
-              const searchItems = []
-              res.map(item => {
-                this.autocompleteItems.push({ text: item.word })
-              })
-              return searchItems
+            data: { string: keyword },
+            success: items => {
+              if (input.value.trim() !== keyword) return
+              list.replaceChildren()
+              for (const { word } of items) {
+                if (!this.tags.has(word)) list.append(new window.Option(word, word))
+              }
             }
           })
         }, 500)
-      },
-      searchItems () {
-        if (this.tag.length === 0) return
-
-        this.autocompleteItems = []
-        this.searchItem(this.tag)
-      }
-    },
-
-    computed: {
-      tagsArray () {
-        let values = []
-        this.tags.forEach(val => {
-          values.push(val.text)
-        })
-        return values
-      }
-    },
-    watch: {
-      'tag': 'searchItems'
+      })
+      input.addEventListener('change', () => this.commit())
+      input.addEventListener('compositionend', () => input.dispatchEvent(new Event('input')))
     }
-  })
 
-  vm.initItems()
+    disconnectedCallback () {
+      this.form?.removeEventListener('reset', this.resetTags)
+      this.clearSearch()
+    }
 
-  $form.on('submit', function (event) {
-    const $this = $(this)
-    const tags = vm.tagsArray
+    clearSearch () {
+      clearTimeout(this.timer)
+      this.request?.abort()
+      this.request = null
+      this.list?.replaceChildren()
+    }
 
-    $this.find('input[type=hidden].paramTags').remove()
+    commit () {
+      this.addTag(this.input.value)
+      this.input.value = ''
+      this.clearSearch()
+    }
 
-    tags.forEach((val) => {
-      $this.append(`<input type="hidden" class="paramTags" name="_tags[]" value="${val}">`)
-    })
-  })
-})
+    addTag (text) {
+      const tag = text.trim()
+      if (!tag || this.tags.has(tag)) return
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = `${tag} ×`
+      button.addEventListener('click', () => {
+        this.removeTag(tag)
+        this.input.focus()
+      })
+      const hidden = document.createElement('input')
+      hidden.type = 'hidden'
+      hidden.name = '_tags[]'
+      hidden.className = 'paramTags'
+      hidden.value = tag
+      this.tags.set(tag, [button, hidden])
+      this.input.before(button, hidden)
+    }
+
+    removeTag (tag) {
+      this.tags.get(tag).forEach(element => element.remove())
+      this.tags.delete(tag)
+    }
+  }
+
+  customElements.define('xe-board-tags', BoardTags)
+})()

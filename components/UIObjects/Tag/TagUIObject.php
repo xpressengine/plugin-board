@@ -54,13 +54,13 @@ class TagUIObject extends AbstractUIObject
             $args['tags'] = [];
         }
 
-        $args['strTags'] = '';
+        $args['strTags'] = '[]';
         if (is_array($args['tags']) && count($args['tags']) > 0) {
             $tagWords = [];
             foreach ($args['tags'] as $tag) {
                 $tagWords[] = $tag['word'];
             }
-            $args['strTags'] = sprintf('["%s"]', implode('","', $tagWords));
+            $args['strTags'] = json_encode($tagWords, JSON_UNESCAPED_UNICODE);
         }
 
 

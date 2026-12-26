@@ -99,37 +99,29 @@ window.jQuery(function ($) {
     $frm.submit()
   })
 
-  $('.__xe-period .__xe-dropdown-form input').on('change', function (event) {
-    var $target = $(event.target)
-    var period = $target.val()
-    var startDate = ''
-    var endDate = window.XE.moment().format('YYYY-MM-DD')
-    var $startDate = $(event.target).closest('.__xe-period').find('[name="start_created_at"]')
-    var $endDate = $(event.target).closest('.__xe-period').find('[name="end_created_at"]')
+  const localDate = date => [
+    date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')
+  ].join('-')
 
-    switch (period) {
-      case '1week' :
-        startDate = window.XE.moment().add(-1, 'weeks').format('YYYY-MM-DD')
-        break
-      case '2week' :
-        startDate = window.XE.moment().add(-2, 'weeks').format('YYYY-MM-DD')
-        break
-      case '1month' :
-        startDate = window.XE.moment().add(-1, 'months').format('YYYY-MM-DD')
-        break
-      case '3month' :
-        startDate = window.XE.moment().add(-3, 'months').format('YYYY-MM-DD')
-        break
-      case '6month' :
-        startDate = window.XE.moment().add(-6, 'months').format('YYYY-MM-DD')
-        break
-      case '1year' :
-        startDate = window.XE.moment().add(-1, 'years').format('YYYY-MM-DD')
-        break
-    }
-
-    $startDate.val(startDate)
-    $endDate.val(endDate)
+  document.querySelectorAll('.__xe-period .__xe-dropdown-form input').forEach(input => {
+    input.addEventListener('change', () => {
+      const period = input.closest('.__xe-period')
+      const today = new Date()
+      const start = new Date(today)
+      const range = /^(1week|2week|1month|3month|6month|1year)$/.exec(input.value)
+      if (range && input.value.endsWith('week')) {
+        start.setDate(today.getDate() - parseInt(input.value, 10) * 7)
+      } else if (range) {
+        const months = input.value === '1year' ? 12 : parseInt(input.value, 10)
+        // Clamp March 31 to February's last day rather than rolling into March.
+        start.setMonth(today.getMonth() - months + 1, 0)
+        start.setDate(Math.min(today.getDate(), start.getDate()))
+      }
+      const from = period.querySelector('[name="start_created_at"]')
+      const to = period.querySelector('[name="end_created_at"]')
+      if (from) from.value = range ? localDate(start) : ''
+      if (to) to.value = localDate(today)
+    })
   })
 
   $('.__xe-bd-mobile-sorting').on('click', function (event) {
