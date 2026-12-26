@@ -220,23 +220,6 @@ class BoardModuleController extends Controller
             ]));
         }
 
-        $identifyManager = app('xe.board.identify');
-        if ($service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
-            && Gate::denies(
-                BoardPermissionHandler::ACTION_READ,
-                new Instance($boardPermission->name($this->instanceId))
-            )
-        ) {
-            throw new AccessDeniedHttpException;
-        }
-
-        // if use consultation option Guest cannot create article
-        if ($this->config->get('useConsultation') === true
-            && $service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
-        ) {
-            throw new AccessDeniedHttpException;
-        }
-
         // 글 조회수 증가
         if ($item->display == Board::DISPLAY_VISIBLE) {
             $this->handler->incrementReadCount($item, Auth::user());
@@ -303,23 +286,6 @@ class BoardModuleController extends Controller
             ]));
         }
 
-        $identifyManager = app('xe.board.identify');
-        if ($service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
-            && Gate::denies(
-                BoardPermissionHandler::ACTION_READ,
-                new Instance($boardPermission->name($this->instanceId))
-            )
-        ) {
-            throw new AccessDeniedHttpException;
-        }
-
-        // if use consultation option Guest cannot create article
-        if ($this->config->get('useConsultation') === true
-            && $service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
-        ) {
-            throw new AccessDeniedHttpException;
-        }
-
         // 글 조회수 증가
         if ($item->display == Board::DISPLAY_VISIBLE) {
             $this->handler->incrementReadCount($item, Auth::user());
@@ -372,23 +338,6 @@ class BoardModuleController extends Controller
     ) {
         $user = Auth::user();
         $item = $service->getItem($id, $user, $this->config, $this->isManager());
-
-        $identifyManager = app('xe.board.identify');
-        if ($service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
-            && Gate::denies(
-                BoardPermissionHandler::ACTION_READ,
-                new Instance($boardPermission->name($this->instanceId))
-            )
-        ) {
-            throw new AccessDeniedHttpException;
-        }
-
-        // if use consultation option Guest cannot create article
-        if ($this->config->get('useConsultation') === true
-            && $service->hasItemPerm($item, $user, $identifyManager, $this->isManager()) == false
-        ) {
-            throw new AccessDeniedHttpException;
-        }
 
         $fieldTypes = $service->getFieldTypes($this->config);
         $categories = $service->getCategoryItemsTree($this->config);

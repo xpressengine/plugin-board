@@ -421,54 +421,36 @@ class BoardService
      */
     public function getItem($id, UserInterface $user, ConfigEntity $config, $force = false)
     {
+        $boardId = $config->get('boardId');
         /** @var Board $item */
-        $item = Board::division($config->get('boardId'))->find($id);
+        $item = Board::division($boardId)->where('instance_id', $boardId)->find($id);
 
         if ($item === null) {
             throw new NotFoundDocumentException;
         }
 
-        $visible = false;
-        if ($item->display == Board::DISPLAY_VISIBLE) {
-            $visible = true;
-        }
-        if ($item->display == Board::DISPLAY_SECRET) {
-            if ($force === true) {
-                $visible = true;
-            } elseif ($user instanceof Guest && $item->isGuest()) {
-                $identifyManager = app('xe.board.identify');
-
-                if ($identifyManager->identified($item) === true) {
-                    $visible = true;
-                } else {
-                    throw new GuestWrittenSecretDocumentException;
-                }
-            } elseif ($user->getId() == $item->getAuthor()->getId()) {
-                $visible = true;
-            }
-
-            if ($visible === false) {
-                throw new SecretDocumentHttpException;
-            }
+        if (!in_array($item->display, [Board::DISPLAY_VISIBLE, Board::DISPLAY_SECRET], true)
+            || !in_array($item->status, [Board::STATUS_PUBLIC, Board::STATUS_NOTICE], true)
+        ) {
+            throw new AccessDeniedHttpException;
         }
 
-        if ($item->approved != Board::APPROVED_APPROVED) {
-            if ($force === true) {
-                $visible = true;
-            } else {
-                if ($user->getId() == $item->user_id) {
-                    $visible = true;
-                }
-            }
+        if ($this->hasItemPerm($item, $user, app('xe.board.identify'), $force)) {
+            return $item;
         }
 
-        if ($item->status == Board::STATUS_TRASH) {
-            if ($force === true) {
-                $visible = true;
+        if ($item->display === Board::DISPLAY_SECRET) {
+            if ($user instanceof Guest && $item->isGuest()) {
+                throw new GuestWrittenSecretDocumentException;
             }
+            throw new SecretDocumentHttpException;
         }
 
-        if ($visible !== true) {
+        if ($item->published !== Board::PUBLISHED_PUBLISHED
+            || $item->approved !== Board::APPROVED_APPROVED
+            || $config->get('useConsultation') === true
+            || Gate::denies(BoardPermissionHandler::ACTION_READ, new Instance(app('xe.board.permission')->name($boardId)))
+        ) {
             throw new AccessDeniedHttpException;
         }
 
@@ -612,16 +594,15 @@ class BoardService
      */
     public function hasItemPerm(Board $item, UserInterface $user, IdentifyManager $identifyManager, $force = false)
     {
-        $perm = false;
         if ($force === true) {
-            $perm = true;
-        } elseif ($item->user_id == $user->getId()) {
-            $perm = true;
-        } elseif ($item->user_id == '' && $user->getId() === null &&
-            $identifyManager->identified($item) === true) {
-            $perm = true;
+            return true;
         }
-        return $perm;
+
+        if ($user instanceof Guest) {
+            return $item->isGuest() && $identifyManager->identified($item);
+        }
+
+        return $user->getId() !== null && $item->user_id === $user->getId();
     }
 
     /**
