@@ -251,15 +251,15 @@ class BoardService
         $query->where('id', '<>', $currentItemId);
 
         $query->when(
-            $config->has('category') === true,
+            $config->get('category') === true,
             function ($query) {
                 $fromTable = $query->getQuery()->from;
 
                 $query->leftJoin(
                     'board_category',
-                    sprintf('%s.%s', $fromTable, 'id'),
+                    $fromTable.'.id',
                     '=',
-                    sprintf('%s.%s', '', 'target_id')
+                    'board_category.target_id'
                 );
             }
         );
