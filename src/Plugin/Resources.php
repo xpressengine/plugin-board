@@ -27,6 +27,7 @@ use Xpressengine\Plugins\Board\Components\Skins\Board\XEDefault\XEDefault;
 use Xpressengine\Plugins\Board\Components\UIObjects\NewTitle\NewTitleUIObject;
 use Xpressengine\Plugins\Board\ConfigHandler;
 use Xpressengine\Plugins\Board\Exceptions\AlreadyUseCategoryHttpException;
+use Xpressengine\Plugins\Board\Exceptions\GuestWrittenSecretDocumentException;
 use Xpressengine\Plugins\Board\Handler;
 use Xpressengine\Plugins\Board\IdentifyManager;
 use Xpressengine\Plugins\Board\InstanceManager;
@@ -395,26 +396,27 @@ class Resources
     public static function listenCommentRetrievedEvent()
     {
         \Event::listen('xe.plugin.comment.retrieved', function ($request) {
-            if (Board::class !== $request->get('target_type')) {
+            $instanceId = $request->input('instance_id');
+            $boardId = app('xe.comment')->getTargetInstanceId($instanceId);
+            $config = $boardId ? app('xe.board.config')->get($boardId) : null;
+
+            if (!$config && $request->input('target_type') !== Board::class) {
                 return;
             }
 
-            /** @var BoardService $boardService */
-            $boardService = app('xe.board.service');
-            $identifyManager = app('xe.board.identify');
-            $boardPermission = app('xe.board.permission');
+            $id = $request->input('target_id');
+            if (!$config || $request->input('target_type') !== Board::class || !is_string($id) || $id === '') {
+                throw new AccessDeniedHttpException;
+            }
 
-            $item = Board::find($request->get('target_id'));
             $isManager = Gate::allows(
                 BoardPermissionHandler::ACTION_MANAGE,
-                new Instance($boardPermission->name($item->getInstanceId()))
+                new Instance(app('xe.board.permission')->name($boardId))
             );
 
-            if ($boardService->hasItemPerm($item, auth()->user(), $identifyManager, $isManager) === false &&
-                Gate::denies(
-                    BoardPermissionHandler::ACTION_READ,
-                    new Instance($boardPermission->name($item->getInstanceId()))
-                )) {
+            try {
+                app('xe.board.service')->getItem($id, auth()->user(), $config, $isManager);
+            } catch (GuestWrittenSecretDocumentException $e) {
                 throw new AccessDeniedHttpException;
             }
         });
