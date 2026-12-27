@@ -54,7 +54,7 @@
             url: xe.config.getters['router/origin'] + this.dataset.url,
             type: 'get',
             dataType: 'json',
-            data: { string: keyword },
+            data: { string: keyword, instance_id: input.form?.dataset.instance_id },
             success: items => {
               if (input.value.trim() !== keyword) return
               list.replaceChildren()

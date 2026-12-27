@@ -36,7 +36,7 @@ test('preserves quoted tags, deduplicates and submits only each form’s own val
 })
 
 test('suggestions exclude duplicates and ignore stale responses', t => {
-  const w = page(t, '<xe-board-tags data-tags=\'["first"]\' data-url="/editor/hashTag"><input></xe-board-tags>')
+  const w = page(t, '<form data-instance_id="news"><xe-board-tags data-tags=\'["first"]\' data-url="/editor/hashTag"><input></xe-board-tags></form>')
   const calls = []
   w.XE = { config: { getters: { 'router/origin': w.location.origin } }, ajax (options) { calls.push(options); return { abort () {} } } }
   w.setTimeout = callback => callback()
@@ -48,6 +48,7 @@ test('suggestions exclude duplicates and ignore stale responses', t => {
   }
   assert.equal(calls[1].url, 'https://example.test/editor/hashTag')
   assert.equal(calls[1].data.string, 'fin')
+  assert.equal(calls[1].data.instance_id, 'news')
   calls[1].success([{ word: 'first' }, { word: 'final' }])
   calls[0].success([{ word: 'stale' }])
   assert.deepEqual([...field.list.options].map(o => o.value), ['final'])
@@ -66,8 +67,7 @@ test('local period filters clamp month ends and leap years without XE.moment', a
   await new Promise(resolve => w.jQuery(() => resolve()))
   const [input, start, end] = w.document.querySelectorAll('input')
   for (const [period, date] of Object.entries({ '1week': '2024-03-24', '2week': '2024-03-17', '1month': '2024-02-29', '3month': '2023-12-31', '6month': '2023-09-30', all: '' })) {
-    input.value = period
-    input.dispatchEvent(new w.Event('change'))
+    w.jQuery(input).val(period).trigger('change')
     assert.equal(start.value, date)
     assert.equal(end.value, '2024-03-31')
   }

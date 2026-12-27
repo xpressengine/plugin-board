@@ -103,25 +103,24 @@ window.jQuery(function ($) {
     date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')
   ].join('-')
 
-  document.querySelectorAll('.__xe-period .__xe-dropdown-form input').forEach(input => {
-    input.addEventListener('change', () => {
-      const period = input.closest('.__xe-period')
-      const today = new Date()
-      const start = new Date(today)
-      const range = /^(1week|2week|1month|3month|6month|1year)$/.exec(input.value)
-      if (range && input.value.endsWith('week')) {
-        start.setDate(today.getDate() - parseInt(input.value, 10) * 7)
-      } else if (range) {
-        const months = input.value === '1year' ? 12 : parseInt(input.value, 10)
-        // Clamp March 31 to February's last day rather than rolling into March.
-        start.setMonth(today.getMonth() - months + 1, 0)
-        start.setDate(Math.min(today.getDate(), start.getDate()))
-      }
-      const from = period.querySelector('[name="start_created_at"]')
-      const to = period.querySelector('[name="end_created_at"]')
-      if (from) from.value = range ? localDate(start) : ''
-      if (to) to.value = localDate(today)
-    })
+  // DesignSelect triggers a jQuery change on the hidden field.
+  $('.__xe-period .__xe-dropdown-form input').on('change', function () {
+    const period = this.closest('.__xe-period')
+    const today = new Date()
+    const start = new Date(today)
+    const range = /^(1week|2week|1month|3month|6month|1year)$/.test(this.value)
+    if (range && this.value.endsWith('week')) {
+      start.setDate(today.getDate() - parseInt(this.value, 10) * 7)
+    } else if (range) {
+      const months = this.value === '1year' ? 12 : parseInt(this.value, 10)
+      // Clamp March 31 to February's last day rather than rolling into March.
+      start.setMonth(today.getMonth() - months + 1, 0)
+      start.setDate(Math.min(today.getDate(), start.getDate()))
+    }
+    const from = period.querySelector('[name="start_created_at"]')
+    const to = period.querySelector('[name="end_created_at"]')
+    if (from) from.value = range ? localDate(start) : ''
+    if (to) to.value = localDate(today)
   })
 
   $('.__xe-bd-mobile-sorting').on('click', function (event) {
