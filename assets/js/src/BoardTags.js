@@ -54,6 +54,10 @@
             url: xe.config.getters['router/origin'] + this.dataset.url,
             type: 'get',
             dataType: 'json',
+            useXeToast: false,
+            error: (xhr, status) => {
+              if (status !== 'abort') xe.toastByStatus(xhr.status, '태그 검색에 실패했습니다.')
+            },
             data: { string: keyword, instance_id: input.form?.dataset.instance_id },
             success: items => {
               if (input.value.trim() !== keyword) return

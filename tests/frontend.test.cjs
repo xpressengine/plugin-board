@@ -49,6 +49,12 @@ test('suggestions exclude duplicates and ignore stale responses', t => {
   assert.equal(calls[1].url, 'https://example.test/editor/hashTag')
   assert.equal(calls[1].data.string, 'fin')
   assert.equal(calls[1].data.instance_id, 'news')
+  const errors = []
+  w.XE.toastByStatus = status => errors.push(status)
+  assert.equal(calls[0].useXeToast, false)
+  calls[0].error({ status: 0 }, 'abort')
+  calls[1].error({ status: 503 }, 'error')
+  assert.deepEqual(errors, [503])
   calls[1].success([{ word: 'first' }, { word: 'final' }])
   calls[0].success([{ word: 'stale' }])
   assert.deepEqual([...field.list.options].map(o => o.value), ['final'])
