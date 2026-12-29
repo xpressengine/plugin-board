@@ -27,7 +27,7 @@
                     'name' => 'order_type',
                     'label' => xe_trans('xe::order'),
                     'value' => Request::get('order_type', $config->get('orderType')),
-                    'items' => $handler->getOrders()
+                    'items' => $galleryOrders
                 ]) !!}
             </div>
         </div>
@@ -332,7 +332,7 @@
     </div>
 </div>
 <div class="xf-board-pagination-box xf-mt32 xf-mb40">
-    {!! $paginate->render($_skin::view('default-pagination')) !!}
+        {!! $paginate->render('board::components.Skins.Board.XEDefault.views.default-pagination') !!}
 </div>
 
 <script>

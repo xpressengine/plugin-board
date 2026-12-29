@@ -49,7 +49,7 @@
         'name' => 'order_type',
         'label' => xe_trans('xe::order'),
         'value' => Request::get('order_type', $config->get('orderType')),
-        'items' => $handler->getOrders(),
+        'items' => $galleryOrders,
         ]) !!}
     </div>
 
