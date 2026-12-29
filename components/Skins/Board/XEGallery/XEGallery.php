@@ -14,13 +14,10 @@
 
 namespace Xpressengine\Plugins\Board\Components\Skins\Board\XEGallery;
 
-use Xpressengine\Config\ConfigEntity;
 use Xpressengine\Http\Request;
 use Xpressengine\Plugins\Board\Components\Modules\BoardModule;
 use Xpressengine\Plugins\Board\Components\Skins\Board\XEDefault\XEDefault;
 use Xpressengine\Plugins\Board\Models\Board;
-use Xpressengine\Plugins\Board\Models\BoardGalleryThumb;
-use Xpressengine\Plugins\Board\Handler as BoardHandler;
 use App;
 use XeStorage;
 use XeSkin;
@@ -43,6 +40,9 @@ use Xpressengine\Media\Repositories\ImageRepository;
  */
 class XEGallery extends XEDefault
 {
+    use \Xpressengine\Plugins\Board\Components\Skins\Board\Gallery\ResolvesGalleryImage;
+    use \Xpressengine\Plugins\Board\Components\Skins\Board\Gallery\RendersGallery;
+
     protected static $path = 'board/components/Skins/Board/XEGallery';
 
     /**
@@ -57,28 +57,6 @@ class XEGallery extends XEDefault
         }
     }
 
-    /**
-     * render
-     *
-     * @return \Illuminate\Contracts\Support\Renderable|string
-     */
-    public function render()
-    {
-        $this->registerGetOrdersIntercept();
-
-        if (in_array($this->view, ['index', 'show'])) {
-            if (isset($this->data['paginate'])) {
-                static::attachThumbnail($this->data['paginate']);
-            }
-
-            if (isset($this->data['notices'])) {
-                static::attachThumbnail($this->data['notices']);
-            }
-        }
-
-        return parent::render();
-    }
-
     public function resolveSetting(array $inputs = [])
     {
         if (isset($inputs['visibleIndexWebzineProfileImage']) === false) {
@@ -90,50 +68,6 @@ class XEGallery extends XEDefault
         }
         
         return parent::resolveSetting($inputs);
-    }
-
-    /**
-     * register board handler intercept
-     * intercept BoardHandler getOrder(), getsNotice()
-     *
-     * @return void
-     */
-    protected static function registerGetOrdersIntercept()
-    {
-        intercept(
-            sprintf('%s@getOrders', BoardHandler::class),
-            static::class.'-board-getOrders',
-            function ($func) {
-                $orders = $func();
-                $orders[] = ['value' => 'exceptNotice', 'text' => 'board::exceptNotice'];
-                return $orders;
-            }
-        );
-
-        intercept(
-            sprintf('%s@getsNotice', BoardHandler::class),
-            static::class.'-board-getsNotice',
-            function ($func, ConfigEntity $config, $userId) {
-                $notice = $func($config, $userId);
-
-                // 공지 제외하고 보기 옵션 처리
-                if (Request::get('orderType') == 'exceptNotice') {
-                    return [];
-                }
-
-                foreach ($notice as $item) {
-                    $thumbItem = BoardGalleryThumb::find($item->id);
-                    if ($thumbItem !== null) {
-                        $item->board_thumbnail_file_id = $thumbItem->board_thumbnail_file_id;
-                        $item->board_thumbnail_external_path = $thumbItem->board_thumbnail_external_path;
-                        $item->board_thumbnail_path = $thumbItem->board_thumbnail_path;
-                    }
-                }
-
-                static::attachThumbnail($notice);
-                return $notice;
-            }
-        );
     }
 
     /**
@@ -286,26 +220,4 @@ class XEGallery extends XEDefault
         }
     }
 
-    /**
-     * get path from content image tag source
-     *
-     * @param string $content document content
-     * @return string
-     */
-    protected static function getImagePathFromContent($content)
-    {
-        $path = '';
-
-        $pattern = '/<img[^>]*src="([^"]+)"[^>][^>]*>/';
-        $matches = [];
-
-        preg_match_all($pattern, $content, $matches);
-        if (isset($matches[1][0])) {
-            $path= $matches[1][0];
-        }
-
-        $fullUrl = $actual_link = (isset($_SERVER['HTTPS']) ? "https" : "http") . "://" . $_SERVER['HTTP_HOST'];
-        $path = str_replace($fullUrl, '', $path);
-        return $path;
-    }
 }
