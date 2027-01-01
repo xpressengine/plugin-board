@@ -9,28 +9,42 @@ use Xpressengine\User\UserInterface;
 final class ArticleAttachments
 {
     /**
-     * Keep the submitted order. A file without an owner can only be kept on its existing post.
-     *
-     * @return File[] keyed by file ID
+     * @return array{0: File[], 1: File|null} Ordered body attachments and the cover, respectively.
      */
-    private static function allowed(array $ids, UserInterface $user, ?Board $post): array
+    private static function allowed(array $ids, ?string $cover, UserInterface $user, ?Board $post): array
     {
-        if (!$ids) {
-            return [];
+        if (!$ids && $cover === null) {
+            return [[], null];
+        }
+
+        $requested = array_fill_keys($ids, true);
+        if ($cover !== null && !isset($requested[$cover])) {
+            $requested[$cover] = false;
         }
 
         $existing = $post ? array_flip($post->getFileIds()) : [];
         $owner = $user->getId();
-        $files = File::whereIn('id', $ids)->where('site_key', \XeSite::getCurrentSiteKey())->get()->keyBy('id');
-        $allowed = [];
-        foreach ($ids as $id) {
+        $files = File::whereIn('id', array_keys($requested))
+            ->where('site_key', \XeSite::getCurrentSiteKey())->get()->keyBy('id');
+        $attachments = [];
+        $coverFile = null;
+        foreach ($requested as $id => $inBody) {
             $file = $files->get($id);
-            if ($file && (isset($existing[$id]) || ($owner && $file->user_id === $owner))) {
-                $allowed[$id] = $file;
+            if (!$file) {
+                continue;
+            }
+
+            $canAttach = isset($existing[$id]) || ($owner && $file->user_id === $owner);
+            if ($inBody && $canAttach) {
+                $attachments[] = $file;
+            }
+            // Keeping an existing cover does not grant permission to attach it to the body.
+            if ($file->id === $cover && ($canAttach || ($post->thumb->board_thumbnail_file_id ?? null) === $cover)) {
+                $coverFile = $file;
             }
         }
 
-        return $allowed;
+        return [$attachments, $coverFile];
     }
 
     public static function validate(array $args, UserInterface $user, ?Board $post = null): array
@@ -39,22 +53,16 @@ final class ArticleAttachments
         abort_unless(array_filter($ids, 'is_string') === $ids, 422);
         $ids = array_values(array_unique($ids));
         $cover = $args['_coverId'] ?? null;
-        $requested = $ids;
         if ($cover === '' || $cover === []) {
             $args['_coverId'] = $cover = null;
         }
-        if ($cover !== null) {
-            abort_unless(is_string($cover), 422);
-            // Check standalone covers without attaching them to the article body.
-            if (!in_array($cover, $requested, true)) {
-                $requested[] = $cover;
-            }
-        }
+        abort_unless($cover === null || is_string($cover), 422);
 
-        $files = self::allowed($requested, $user, $post);
-        abort_unless(count($files) === count($requested), 403);
+        [$files, $coverFile] = self::allowed($ids, $cover, $user, $post);
+        abort_unless(count($files) === count($ids), 403);
         if ($cover !== null) {
-            abort_unless(strpos($files[$cover]->mime, 'image/') === 0, 422);
+            abort_unless($coverFile !== null, 403);
+            abort_unless(strpos($coverFile->mime, 'image/') === 0, 422);
         }
         $args['_files'] = $ids;
 
@@ -64,21 +72,22 @@ final class ArticleAttachments
     public static function editor(string $instanceId, ?Board $post = null, ?string $cover = null): string
     {
         $args = ['content' => old('content', $post ? $post->content : null), 'cover' => true];
-        if (!session()->hasOldInput('_files')) {
+        $old = session()->getOldInput();
+        if (!array_key_exists('_files', $old) && !array_key_exists('_coverId', $old)) {
             return editor($instanceId, $args, $post ? $post->id : null, $cover);
         }
 
-        $ids = array_filter((array) old('_files'), 'is_string');
-        $files = self::allowed($ids, auth()->user(), $post);
+        $ids = array_filter((array) ($old['_files'] ?? []), 'is_string');
+        $cover = $old['_coverId'] ?? null;
+        [$files, $coverFile] = self::allowed($ids, is_string($cover) && $cover !== '' ? $cover : null, auth()->user(), $post);
         foreach ($files as $file) {
             $file->setAttribute('url', $file->url())->makeVisible('url');
         }
         $editor = app('xe.editor')->get($instanceId);
         $editor->setArguments($args);
-        $editor->setFiles(array_values($files));
-        $cover = old('_coverId');
-        if (is_string($cover) && isset($files[$cover]) && strpos($files[$cover]->mime, 'image/') === 0) {
-            $editor->setCover($cover);
+        $editor->setFiles($files);
+        if ($coverFile && strpos($coverFile->mime, 'image/') === 0) {
+            $editor->setCover($coverFile->id);
         }
 
         return $editor->render();
