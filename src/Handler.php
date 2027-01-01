@@ -247,7 +247,9 @@ class Handler
                 'instance_id' => $args['instance_id'],
             ]);
         } else {
-            $slug->slug = $args['slug'];
+            if ($slug->slug !== $args['slug']) {
+                $slug->slug = BoardSlug::make($args['slug'], $board->id);
+            }
             $slug->title = $board->title;
         }
 

@@ -63,7 +63,7 @@
                             @foreach($documents as $document)
                                 <tr>
                                     <td><input type="checkbox" name="id[]" class="__xe_checkbox" value="{{ $document->id }}"></td>
-                                    <td><a href="/{{ $urls[$document->instance_id] }}/show/{{ $document->id }}" target="_blank"><strong>[{{ $titles[$document->instance_id] }}]</strong> {{ strip_tags(html_entity_decode($document->title)) }}<i class="xi-new"></i><i class="xi-external-link"></i></a></td>
+                                    <td><a href="/{{ $urls[$document->instance_id] }}/show/{{ $document->id }}" target="_blank"><strong>[{{ $titles[$document->instance_id] }}]</strong> {{ strip_tags(html_entity_decode($document->title)) }}<i class="xi-external-link"></i></a></td>
                                     <td>
                                         @if ($document->user !== null)
                                             <a href="#"

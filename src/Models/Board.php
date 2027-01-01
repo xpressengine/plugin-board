@@ -26,6 +26,7 @@ use Xpressengine\Plugins\Comment\Models\Comment;
 use Xpressengine\Routing\InstanceRoute;
 use Xpressengine\Seo\SeoUsable;
 use Xpressengine\Storage\File;
+use Xpressengine\Storage\FilesystemHandler;
 use Xpressengine\Tag\Tag;
 use Xpressengine\User\Models\Guest;
 use Xpressengine\User\Models\UnknownUser;
@@ -497,9 +498,9 @@ class Board extends Document implements CommentUsable, SeoUsable
             $file = \XeStorage::find($thumb->board_thumbnail_file_id);
             /** @var MediaManager $mediaManager */
             $mediaManager = app('xe.media');
-            $imageHandler = $mediaManager->getHandler(Media::TYPE_IMAGE);
-            if ($file !== null && $mediaManager->getFileType($file) === Media::TYPE_IMAGE) {
-                $images[] = $imageHandler->make($file);
+            if ($file !== null && $mediaManager->getFileType($file) === Media::TYPE_IMAGE
+                && app(FilesystemHandler::class)->exists($file)) {
+                $images[] = $mediaManager->getHandler(Media::TYPE_IMAGE)->make($file);
             }
         }
 

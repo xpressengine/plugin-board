@@ -11,6 +11,7 @@ use Xpressengine\Http\Request;
 use Xpressengine\Plugins\Board\Components\Modules\BoardModule;
 use Xpressengine\Plugins\Board\Components\Widgets\ArticleList\ArticleListWidget;
 use Xpressengine\Plugins\Board\Models\Board;
+use Xpressengine\Plugins\Board\Models\BoardGalleryThumb;
 use Xpressengine\Plugins\Board\Plugin\Resources;
 use Xpressengine\Plugins\Board\Services\BoardService;
 use Xpressengine\User\Models\User;
@@ -95,6 +96,44 @@ class BoardPageTest extends TestCase
         self::assertStringContainsString($post->id, $widget->render());
         $widget->setting($options + ['display_my_posts' => 'on']);
         self::assertSame('', $widget->render());
+    }
+
+    public function testEditingASlugNormalizesItWithoutTakingAnotherArticlesUrl()
+    {
+        $this->actingAs($this->author);
+        $base = 'article-'.bin2hex(random_bytes(8));
+        $post = $this->createArticle(['slug' => $base.'?a']);
+        $post = Board::division($this->boardId)->findOrFail($post->id);
+        self::assertSame($base.'a', $post->boardSlug->slug);
+
+        $this->createArticle(['slug' => $base.'b']);
+        $config = app('xe.board.config')->get($this->boardId);
+        $args = [
+            'instance_id' => $this->boardId, 'title' => 'Updated article',
+            'content' => 'Updated body', '_files' => [], '_hashTags' => [],
+        ];
+        $handler = app('xe.board.handler');
+        $handler->put($post, $args + ['slug' => $base.'a?'], $config);
+        self::assertSame($base.'a', $post->boardSlug()->value('slug'));
+
+        $handler->put($post, $args + ['slug' => $base.'?b'], $config);
+        $this->get('/board/'.$base.'b-1?from=list')->assertOk()->assertSee('Updated article');
+    }
+
+    public function testSeoSkipsAMissingThumbnailFile()
+    {
+        $disk = Storage::fake('private');
+        $post = $this->createArticle();
+        $file = app('xe.storage')->create(
+            file_get_contents(__DIR__.'/../icon.png'), 'editor', 'cover.png', 'private', null, $this->author
+        );
+        BoardGalleryThumb::create([
+            'target_id' => $post->id, 'board_thumbnail_file_id' => $file->id,
+            'board_thumbnail_external_path' => '', 'board_thumbnail_path' => $file->getPathname(),
+        ]);
+        self::assertCount(1, $post->getImages());
+        $disk->delete($file->getPathname());
+        self::assertSame([], $post->getImages());
     }
 
     public function testMyPostsLabelUsesThePageLanguage()

@@ -147,16 +147,12 @@ class BoardSlug extends DynamicModel
             ++$increment;
         }
 
-        while (static::has($slug, $increment) === true) {
-            $slugInfo = static::where('slug', static::makeIncrement($slug, $increment))->first();
-            if ($slugInfo->id == $id) {
-                break;
-            }
+        do {
+            $candidate = static::makeIncrement($slug, $increment++);
+            $owner = static::where('slug', $candidate)->value('target_id');
+        } while ($owner !== null && $owner !== $id);
 
-            ++$increment;
-        }
-
-        return static::makeIncrement($slug, $increment);
+        return $candidate;
     }
 
     /**

@@ -16,7 +16,7 @@
             </div>
             <div class="auth-group xe-board-body__input">
                 <label for="pwd" class="sr-only">{{ xe_trans('xe::password') }}</label>
-                <input name="certify_key" type="password" class="xe-form-control xe-board-body__input-password" placeholder="{{ xe_trans('xe::password') }}">
+                <input name="certify_key" type="password" autocomplete="current-password" class="xe-form-control xe-board-body__input-password" placeholder="{{ xe_trans('xe::password') }}">
             </div>
 
             <button type="submit" class="xe-list-board__btn">{{ xe_trans('xe::confirm') }}</button>
