@@ -97,7 +97,7 @@
                 <input type="text" name="writer" class="xf-nonmember-input"
                        placeholder="{{ xe_trans('xe::writer') }}" title="{{ xe_trans('xe::writer') }}"
                        value="{{ Request::old('writer') }}">
-                <input type="password" name="certify_key" class="xf-nonmember-input"
+                <input type="password" name="certify_key" class="xf-nonmember-input" autocomplete="new-password" data-valid-type="string"
                        placeholder="{{ xe_trans('xe::password') }}" title="{{ xe_trans('xe::password') }}"
                        data-valid-name="{{xe_trans('xe::certify_key')}}">
                 <input type="email" name="email" class="xf-nonmember-input"
