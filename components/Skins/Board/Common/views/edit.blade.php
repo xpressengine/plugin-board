@@ -45,10 +45,7 @@
         @elseif($columnName === 'content')
         <div class="write_body">
             <div class="write_form_editor">
-                {!! editor($config->get('boardId'), [
-                'content' => Request::old('content', $item->content),
-                'cover' => true,
-                ], $item->id, $thumb ? $thumb->board_thumbnail_file_id : null ) !!}
+                {!! \Xpressengine\Plugins\Board\ArticleAttachments::editor($config->get('boardId'), $item, $thumb ? $thumb->board_thumbnail_file_id : null) !!}
             </div>
         </div>
 

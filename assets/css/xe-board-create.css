@@ -79,9 +79,14 @@
   height: 61px;
 }
 
+.xf-board-body .xf-board-writing-form > .xf-write-title-box.xf-row,
+.xf-board-body .xf-board-writing-form > .xf-write-editor-box,
+.xf-board-body .xf-board-writing-form > .__xe_section {
+  margin-bottom: 10px;
+}
+
 .xf-board-body .xf-board-writing-form .xf-write-editor-box {
   width: 100%;
-  margin-top: -1px;
 }
 
 .xf-board-body .xf-board-writing-form .xf-input-nomember-box .xf-nonmember-input {

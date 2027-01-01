@@ -18,7 +18,6 @@ use Carbon\Carbon;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use View;
-use Xpressengine\Category\CategoryHandler;
 use Xpressengine\Category\Models\Category;
 use Xpressengine\Category\Models\CategoryItem;
 use Xpressengine\Config\ConfigEntity;
@@ -64,11 +63,6 @@ class ArticleListWidget extends AbstractWidget
     protected $boardUrlHandler;
 
     /**
-     * @var CategoryHandler
-     */
-    protected $categoryHandler;
-
-    /**
      * Article Lis tWidget __construct
      *
      * @param array|null $config
@@ -80,7 +74,6 @@ class ArticleListWidget extends AbstractWidget
         $this->boardHandler = app('xe.board.handler');
         $this->boardConfigHandler = app('xe.board.config');
         $this->boardUrlHandler = app('xe.board.url');
-        $this->categoryHandler = app(CategoryHandler::class);
     }
 
     /**
@@ -119,9 +112,10 @@ class ArticleListWidget extends AbstractWidget
 
         $selectedCategories = collect($selectedCategories);
         $selectedBoardIds = $this->getSelectedBoardIds($selectedCategories);
+        $hasCategories = $selectedCategories->count() > $selectedBoardIds->count();
         $selectedCategoryItemIds = $this->getSelectedCategoryItemIds($selectedCategories);
 
-        if ($selectedCategoryItemIds->isEmpty() && $selectedBoardIds->count() === 1) {
+        if (!$hasCategories && $selectedBoardIds->count() === 1) {
             $boardId = $selectedBoardIds->first();
             $query = Board::division($boardId)->newQuery();
             $config = $this->boardConfigHandler->get($boardId);
@@ -140,25 +134,14 @@ class ArticleListWidget extends AbstractWidget
 
         $query->where('type', BoardModule::getId());
 
-        $query->where(function ($query) use ($selectedBoardIds, $selectedCategoryItemIds) {
-            $query->when(
-                $selectedBoardIds->isNotEmpty() === true,
-                function ($query) use ($selectedBoardIds) {
-                    $query->whereIn('instance_id', $selectedBoardIds);
-                }
-            );
-
-            $query->when(
-                $selectedCategoryItemIds->isNotEmpty() === true,
-                function ($query) use ($selectedCategoryItemIds) {
-                    $query->orWhereHas('boardCategory',
-                        function ($query) use ($selectedCategoryItemIds) {
-                            $query->whereIn('item_id', $selectedCategoryItemIds);
-                        }
-                    );
-                }
-            );
-        });
+        if ($selectedBoardIds->isNotEmpty()) {
+            $query->whereIn('instance_id', $selectedBoardIds);
+        }
+        if ($hasCategories) {
+            $query->whereHas('boardCategory', function ($query) use ($selectedCategoryItemIds) {
+                $query->whereIn('item_id', $selectedCategoryItemIds);
+            });
+        }
 
         // display only my posts
         if (array_has($widgetConfig, 'display_my_posts')) {
@@ -284,31 +267,19 @@ class ArticleListWidget extends AbstractWidget
         });
 
         // more 더보기 처리
-        if ($more === true) {
-            $moreMenuItem = $this->getMoreMenuItem(
-                $selectedBoardIds,
-                $selectedCategoryItemIds,
-                $pagination ? $boardList->getCollection() : $boardList
-            );
-
+        if ($more && (!$hasCategories || $selectedCategoryItemIds->isNotEmpty())) {
+            $moreMenuItem = $this->getMoreMenuItem($selectedBoardIds, $selectedCategoryItemIds);
+        }
+        $more = $moreMenuItem !== null;
+        if ($more) {
             $moreBoardConfig = $this->boardConfigHandler->get($moreMenuItem->id);
-            $moreBoardCategoryId = $moreBoardConfig->get('categoryId');
-            $moreCategoryItems = collect([]);
-
-            $urlMore = instance_route('index', [], $moreMenuItem->id);
-            $categoryItemId = $selectedCategoryItemIds->first();
-
-            if (is_null($moreBoardCategoryId) === false) {
-                $moreCategoryItems = $this->categoryHandler->items()->where('category_id', $moreBoardCategoryId)->get();
+            $params = [];
+            if ($selectedCategoryItemIds->isNotEmpty()) {
+                $params = $selectedCategoryItemIds->count() === 1
+                    ? ['category_item_id' => $selectedCategoryItemIds->first()]
+                    : ['category_item_ids' => $selectedCategoryItemIds->all()];
             }
-
-            if (is_null($categoryItemId) === false) {
-                if ($moreCategoryItems->contains('id', $categoryItemId) === true) {
-                    $urlMore = instance_route('index', ['category_item_id' => $categoryItemId], $moreMenuItem->id);
-                } else {
-                    $more = false;
-                }
-            }
+            $urlMore = instance_route('index', $params, $moreMenuItem->id);
         }
 
         return $this->renderSkin(
@@ -366,42 +337,44 @@ class ArticleListWidget extends AbstractWidget
 
                 return $item->getDescendantTree(true)->getNodes()->pluck('id');
             })
-            ->flatten();
+            ->flatten()->unique()->values();
     }
 
     /**
-     * Get More Menu Item
+     * Only link to a board when the selection identifies one unambiguous destination.
      *
-     * @param Collection $selectedBoardIds
-     * @param Collection $selectedCategoryItemIds
-     * @param Collection $boardList
-     * @return MenuItem
+     * @return MenuItem|null
      */
-    protected function getMoreMenuItem(
-        Collection $selectedBoardIds,
-        Collection $selectedCategoryItemIds,
-        Collection $boardList
-    )
+    protected function getMoreMenuItem(Collection $selectedBoardIds, Collection $selectedCategoryItemIds)
     {
-        $moreMenuItemId = $selectedBoardIds->first();
-
-        if ($moreMenuItemId === null) {
-            if ($selectedCategoryItemIds->isNotEmpty() === true) {
-                $categoryItemId = $selectedCategoryItemIds->first();
-
-                $board = $boardList->first(
-                    function ($board) use ($categoryItemId) {
-                        return $board->boardCategory->item_id === $categoryItemId;
-                    }
-                );
-
-                $moreMenuItemId = $board->instance_id;
-            } else {
-                $moreMenuItemId = Board::where('type', BoardModule::getId())->first()->instance_id;
-            }
+        if ($selectedBoardIds->count() > 1) {
+            return null;
         }
 
-        return MenuItem::find($moreMenuItemId);
+        $boardId = $selectedBoardIds->first();
+        if ($selectedCategoryItemIds->isEmpty()) {
+            return $boardId ? MenuItem::find($boardId) : null;
+        }
+
+        $categories = CategoryItem::whereIn('id', $selectedCategoryItemIds)->distinct()->pluck('category_id');
+        if ($categories->count() !== 1) {
+            return null;
+        }
+
+        $categoryId = (string) $categories->first();
+        $configs = $boardId ? [$this->boardConfigHandler->get($boardId)] : $this->boardConfigHandler->gets();
+        $destination = null;
+        foreach ($configs as $config) {
+            if (!$config || !$config->get('category') || (string) $config->get('categoryId') !== $categoryId) {
+                continue;
+            }
+            if ($destination !== null) {
+                return null;
+            }
+            $destination = $config->get('boardId');
+        }
+
+        return $destination ? MenuItem::find($destination) : null;
     }
 
     /**

@@ -67,9 +67,14 @@
       }
     }
 
+    > .xf-write-title-box.xf-row,
+    > .xf-write-editor-box,
+    > .__xe_section {
+      margin-bottom: 10px;
+    }
+
     .xf-write-editor-box {
       width: 100%;
-      margin-top: -1px;
     }
 
     .xf-input-nomember-box {

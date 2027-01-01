@@ -350,11 +350,11 @@
                         @endif
 
                         @if (in_array('created_at', $skinConfig['listColumns']) == true)
-                            <span class="mb_time" title="{{ $item->created_at }}"><i class="xi-time" data-xe-timeago="{{ $item->created_at }}">{{$item->created_at}}</i></span>
+                            <span class="mb_time" title="{{ $item->created_at }}"><i class="xi-time" data-xe-timeago="{{ $item->created_at->getTimestamp() }}">{{$item->created_at}}</i></span>
                         @endif
 
                         @if (in_array('updated_at', $skinConfig['listColumns']) == true)
-                            <span class="mb_time" title="{{ $item->updated_at }}"><i class="xi-time"></i> <span data-xe-timeago="{{ $item->updated_at }}">{{$item->updated_at}}</span></span>
+                            <span class="mb_time" title="{{ $item->updated_at }}"><i class="xi-time"></i> <span data-xe-timeago="{{ $item->updated_at->getTimestamp() }}">{{$item->updated_at}}</span></span>
                         @endif
 
                         @if (in_array('read_count', $skinConfig['listColumns']) == true)
@@ -434,11 +434,11 @@
                         @endif
 
                         @if (in_array('created_at', $skinConfig['listColumns']) == true)
-                            <span class="mb_time" title="{{ $item->created_at }}"><i class="xi-time" data-xe-timeago="{{ $item->created_at }}">{{$item->created_at}}</i></span>
+                            <span class="mb_time" title="{{ $item->created_at }}"><i class="xi-time" data-xe-timeago="{{ $item->created_at->getTimestamp() }}">{{$item->created_at}}</i></span>
                         @endif
 
                         @if (in_array('updated_at', $skinConfig['listColumns']) == true)
-                            <span class="mb_time" title="{{ $item->updated_at }}"><i class="xi-time"></i> <span data-xe-timeago="{{ $item->updated_at }}">{{$item->updated_at}}</span></span>
+                            <span class="mb_time" title="{{ $item->updated_at }}"><i class="xi-time"></i> <span data-xe-timeago="{{ $item->updated_at->getTimestamp() }}">{{$item->updated_at}}</span></span>
                         @endif
 
                         @if (in_array('read_count', $skinConfig['listColumns']) == true)

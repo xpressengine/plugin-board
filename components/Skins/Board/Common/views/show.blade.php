@@ -27,7 +27,7 @@
                             </span>
                         @endif
 
-                        <span class="mb_time" title="{{$item->created_at}}"><i class="xi-time"></i> <span data-xe-timeago="{{$item->created_at}}">{{$item->created_at}}</span></span>
+                        <span class="mb_time" title="{{$item->created_at}}"><i class="xi-time"></i> <span data-xe-timeago="{{ $item->created_at->getTimestamp() }}">{{$item->created_at}}</span></span>
                         <span class="mb_readnum"><i class="xi-eye"></i> {{$item->read_count}}</span>
                     </div>
                 </div>
