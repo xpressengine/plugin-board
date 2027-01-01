@@ -158,10 +158,6 @@ class BoardModule extends AbstractModule
 	        Route::get('/num/{serialNumber}', ['as' => 'num', 'uses' => 'BoardModuleController@num']);
             Route::get('/print/{id}', ['as' => 'print', 'uses' => 'BoardModuleController@print']);
 
-            Route::get('/articles', ['as' => 'api.articles', 'uses' => 'BoardModuleController@articles']);
-            Route::get('/notices', ['as' => 'api.notices', 'uses' => 'BoardModuleController@notices']);
-            Route::get('/articles/{id}', ['as' => 'api.article', 'uses' => 'BoardModuleController@get']);
-
             Route::get('/create', ['as' => 'create', 'uses' => 'BoardModuleController@create']);
             Route::post('/store', ['as' => 'store', 'uses' => 'BoardModuleController@store']);
 
@@ -175,10 +171,7 @@ class BoardModule extends AbstractModule
                 'as' => 'guest.certify', 'uses' => 'BoardModuleController@guestCertify'
             ]);
 
-            Route::get('/revision/{id}', ['as' => 'revision', 'uses' => 'BoardModuleController@revision']);
-
             Route::post('/preview', ['as' => 'preview', 'uses' => 'BoardModuleController@preview']);
-            Route::post('/temporary', ['as' => 'temporary', 'uses' => 'BoardModuleController@temporary']);
             Route::post('/trash/{id}', ['as' => 'trash', 'uses' => 'BoardModuleController@trash']);
 
             Route::post('/vote/{option}/{id}', ['as' => 'vote', 'uses' => 'BoardModuleController@vote']);
