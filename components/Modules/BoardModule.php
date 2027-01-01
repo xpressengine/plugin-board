@@ -90,7 +90,7 @@ class BoardModule extends AbstractModule
     {
         Route::settings(self::getId(), function () {
             // global
-            Route::get('/', ['as' => 'settings.board.board.index', 'uses' => 'BoardSettingsController@index']);
+            Route::get('/', ['as' => 'settings.board.board.index', 'uses' => 'BoardSettingsController@editGlobalConfig']);
             Route::get('/global/config', ['as' => 'settings.board.board.global.config', 'uses' => 'BoardSettingsController@editGlobalConfig']);
             Route::post('/global/config/update', ['as' => 'settings.board.board.global.config.update', 'uses' => 'BoardSettingsController@updateGlobalConfig']);
             Route::get('/global/permission', ['as' => 'settings.board.board.global.permission', 'uses' => 'BoardSettingsController@editGlobalPermission']);
@@ -158,10 +158,6 @@ class BoardModule extends AbstractModule
 	        Route::get('/num/{serialNumber}', ['as' => 'num', 'uses' => 'BoardModuleController@num']);
             Route::get('/print/{id}', ['as' => 'print', 'uses' => 'BoardModuleController@print']);
 
-            Route::get('/articles', ['as' => 'api.articles', 'uses' => 'BoardModuleController@articles']);
-            Route::get('/notices', ['as' => 'api.notices', 'uses' => 'BoardModuleController@notices']);
-            Route::get('/articles/{id}', ['as' => 'api.article', 'uses' => 'BoardModuleController@get']);
-
             Route::get('/create', ['as' => 'create', 'uses' => 'BoardModuleController@create']);
             Route::post('/store', ['as' => 'store', 'uses' => 'BoardModuleController@store']);
 
@@ -175,10 +171,7 @@ class BoardModule extends AbstractModule
                 'as' => 'guest.certify', 'uses' => 'BoardModuleController@guestCertify'
             ]);
 
-            Route::get('/revision/{id}', ['as' => 'revision', 'uses' => 'BoardModuleController@revision']);
-
             Route::post('/preview', ['as' => 'preview', 'uses' => 'BoardModuleController@preview']);
-            Route::post('/temporary', ['as' => 'temporary', 'uses' => 'BoardModuleController@temporary']);
             Route::post('/trash/{id}', ['as' => 'trash', 'uses' => 'BoardModuleController@trash']);
 
             Route::post('/vote/{option}/{id}', ['as' => 'vote', 'uses' => 'BoardModuleController@vote']);
@@ -325,23 +318,18 @@ class BoardModule extends AbstractModule
 
     protected static function setBoardCommentCount($boardId)
     {
-        if ($board = BoardModel::find($boardId)) {
-            if ($board == null) {
-                return;
-            }
-            if ($board->type != static::getId()) {
-                return;
-            }
-
-            $commentCount = $board->comments()
-                ->where('approved', Comment::APPROVED_APPROVED)
-                ->where('status', '<>', Comment::STATUS_TRASH)
-                ->where('display', '<>', Comment::DISPLAY_HIDDEN)
-                ->count();
-
-            $board->comment_count = $commentCount;
-            $board->save();
+        // Older documents may have an empty type. Only board posts have board_data.
+        $board = BoardModel::whereHas('boardData')->find($boardId);
+        if ($board === null) {
+            return;
         }
+
+        $board->comment_count = $board->comments()
+            ->where('approved', Comment::APPROVED_APPROVED)
+            ->where('status', '<>', Comment::STATUS_TRASH)
+            ->where('display', '<>', Comment::DISPLAY_HIDDEN)
+            ->count();
+        $board->save();
     }
 
     /**
