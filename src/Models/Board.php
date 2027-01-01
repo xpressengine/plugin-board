@@ -185,7 +185,9 @@ class Board extends Document implements CommentUsable, SeoUsable
      */
     public function tags()
     {
-        return $this->belongsToMany(Tag::class, 'taggables', 'taggable_id', 'tag_id');
+        return $this->belongsToMany(Tag::class, 'taggables', 'taggable_id', 'tag_id')
+            ->withPivot('position')
+            ->orderBy('taggables.position');
     }
 
     /**

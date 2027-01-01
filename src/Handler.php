@@ -816,7 +816,7 @@ class Handler
         }
 
         if ($request->get('user_id') !== null && $request->get('user_id') !== '') {
-            $query = $query->where('user_id', $request->get('user_id'));
+            $query->where($query->getModel()->getTable().'.user_id', $request->get('user_id'));
         }
 
         if ($config->get('category') === true &&
@@ -827,7 +827,7 @@ class Handler
             if ($categoryItem !== null) {
                 $targetCategoryItemIds = $categoryItem->descendants(false)->get()->pluck('id');
 
-                $query = $query->whereIn('board_category.item_id', $targetCategoryItemIds);
+                $query->whereIn('bc.item_id', $targetCategoryItemIds);
             }
         }
 
@@ -838,7 +838,7 @@ class Handler
         ) {
             $query->leftJoin(
                 'board_data',
-                sprintf('%s.%s', $query->getQuery()->from, 'id'),
+                $query->getModel()->getTable().'.id',
                 '=',
                 sprintf('%s.%s', 'board_data', 'target_id')
             );
@@ -1132,7 +1132,7 @@ class Handler
         $clone->where(function ($clone) use ($orders, $doc) {
             $orderCount = count($orders);
 
-            $fromTableName = $clone->getQuery()->from;
+            $fromTableName = $clone->getModel()->getTable();
             $tableColumns = array_map('strtolower', \DB::getSchemaBuilder()->getColumnListing($fromTableName));
 
             for ($i=0; $i<$orderCount; $i++) {

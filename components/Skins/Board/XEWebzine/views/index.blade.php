@@ -316,10 +316,10 @@
         @if (Auth::check() === true && array_get($skinConfig, 'visibleIndexMyBoard', 'show') === 'show')
             @if (Request::get('user_id') === Auth::user()->getId())
                 <a href="{{ $urlHandler->get('index') }}"
-                   class="xf-board-btn xf-my-posts-btn xf-small xf-btn-flex active">내가 쓴 글</a>
+                   class="xf-board-btn xf-my-posts-btn xf-small xf-btn-flex active">{{ xe_trans('board::myPosts') }}</a>
             @else
                 <a href="{{ $urlHandler->get('index', ['user_id' => Auth::user()->getId()]) }}"
-                   class="xf-board-btn xf-my-posts-btn xf-small xf-btn-flex">내가 쓴 글</a>
+                   class="xf-board-btn xf-my-posts-btn xf-small xf-btn-flex">{{ xe_trans('board::myPosts') }}</a>
             @endif
         @endif
 

@@ -88,21 +88,9 @@ class BoardService
 
         $query->where('instance_id', $boardInstanceId)->notice();
 
-        $query->when(
-            $request->has('favorite') === true,
-            function ($query) use ($userId) {
-                $fromTable =$query->getQuery()->from;
-
-                $query->leftJoin(
-                    'board_favorites',
-                    sprintf('%s.%s', $fromTable, 'id'),
-                    '=',
-                    sprintf('%s.%s', 'board_favorites', 'target_id')
-                );
-
-                $query->where('board_favorites.user_id', $userId);
-            }
-        );
+        if ($request->has('favorite')) {
+            $this->filterFavorites($query, $userId);
+        }
 
         $query->with([
             'slug', 'data', 'thumb', 'tags', 'user',
@@ -150,35 +138,13 @@ class BoardService
             }
         );
 
-        $query->when(
-            $config->get('category') === true,
-            function ($query) {
-                $fromTable = $query->getQuery()->from;
+        if ($config->get('category') === true) {
+            $query->leftJoin('board_category as bc', $query->getModel()->getTable().'.id', '=', 'bc.target_id');
+        }
 
-                $query->leftJoin(
-                    'board_category',
-                    sprintf('%s.%s', $fromTable, 'id'),
-                    '=',
-                    sprintf('%s.%s', 'board_category', 'target_id')
-                );
-            }
-        );
-
-        $query->when(
-            $config->get('favorite') === true,
-            function ($query) {
-                $fromTable = $query->getQuery()->from;
-
-                $query->leftJoin(
-                    'board_favorites',
-                    sprintf('%s.%s', $fromTable, 'id'),
-                    '=',
-                    sprintf('%s.%s', 'board_favorites', 'target_id')
-                );
-
-                $query->where('board_favorites.user_id', Auth::user()->getId());
-            }
-        );
+        if ($config->get('favorite') === true) {
+            $this->filterFavorites($query, Auth::user()->getId());
+        }
 
         $query->when(
             $config->get('useConsultation') === true,
@@ -193,7 +159,7 @@ class BoardService
                 $query->when(
                     $isManager === false,
                     function($query) {
-                        $query->where('user_id', Auth::user()->getId());
+                        $query->where($query->getModel()->getTable().'.user_id', Auth::user()->getId());
                     }
                 );
             }
@@ -250,23 +216,21 @@ class BoardService
         $query->where('instance_id', '=', $boardInstanceId);
         $query->where('id', '<>', $currentItemId);
 
-        $query->when(
-            $config->get('category') === true,
-            function ($query) {
-                $fromTable = $query->getQuery()->from;
-
-                $query->leftJoin(
-                    'board_category',
-                    $fromTable.'.id',
-                    '=',
-                    'board_category.target_id'
-                );
-            }
-        );
+        if ($config->get('category') === true) {
+            $query->leftJoin('board_category as bc', $query->getModel()->getTable().'.id', '=', 'bc.target_id');
+        }
 
         Event::dispatch('xe.plugin.board.moreItems', [$query, $config]);
 
         return $query->take(8)->orderBy('head', 'desc')->get();
+    }
+
+    private function filterFavorites($query, $userId)
+    {
+        // Filter by the favorite owner without selecting their user_id over the author.
+        $query->whereHas('favorite', function ($favorite) use ($userId) {
+            $favorite->where('user_id', $userId);
+        });
     }
 
     /**
