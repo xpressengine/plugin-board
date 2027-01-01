@@ -381,19 +381,11 @@ class Handler
      * @param Board $board board model
      * @param array $args  arguments
      * @return array
-     * @todo 업데이트 할 때 중복 bind 되어 fileable 이 계속 증가하는 오류가 있음
      */
     protected function setFiles(Board $board, array $args)
     {
-        $fileIds = [];
-
-        if (empty($args['_files']) === false) {
-            $this->storage->sync($board->getKey(), $args['_files']);
-        }
-
-        else if (empty($args['_files']) && count($board->getFileIds()) > 0) {
-            $this->storage->sync($board->getKey(), []);
-        }
+        $fileIds = $args['_files'] ?? [];
+        $this->storage->syncEditor($board->getKey(), $board->getInstanceId(), $fileIds);
 
         return $fileIds;
     }
@@ -627,6 +619,13 @@ class Handler
             }
         }
 
+        // Only the article editor changes instance when the post moves.
+        $board->getConnection()->table((new File)->getFileableTable())
+            ->where('site_key', \XeSite::getCurrentSiteKey())
+            ->where('fileable_id', $board->getKey())
+            ->where('editor_instance_id', $board->getInstanceId())
+            ->update(['editor_instance_id' => $dstInstanceId]);
+
         $board->instance_id = $dstInstanceId;
         $board->save();
 
@@ -690,15 +689,7 @@ class Handler
             $args['_hashTags'] = $tags;
         }
 
-        //첨부파일 복사
-        $originFiles = $board->files;
-        if ($originFiles != null) {
-            $files = [];
-            foreach ($originFiles as $originFile) {
-                $files[] = $originFile['id'];
-            }
-            $args['_files'] = $files;
-        }
+        $args['_files'] = array_keys(array_filter(ArticleAttachments::editorMembership($board)));
 
         $newBoard = $this->add($args, $user, $config);
 
