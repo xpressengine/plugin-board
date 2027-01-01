@@ -90,7 +90,7 @@ class BoardModule extends AbstractModule
     {
         Route::settings(self::getId(), function () {
             // global
-            Route::get('/', ['as' => 'settings.board.board.index', 'uses' => 'BoardSettingsController@index']);
+            Route::get('/', ['as' => 'settings.board.board.index', 'uses' => 'BoardSettingsController@editGlobalConfig']);
             Route::get('/global/config', ['as' => 'settings.board.board.global.config', 'uses' => 'BoardSettingsController@editGlobalConfig']);
             Route::post('/global/config/update', ['as' => 'settings.board.board.global.config.update', 'uses' => 'BoardSettingsController@updateGlobalConfig']);
             Route::get('/global/permission', ['as' => 'settings.board.board.global.permission', 'uses' => 'BoardSettingsController@editGlobalPermission']);
