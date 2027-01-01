@@ -136,6 +136,7 @@ class Handler
      */
     public function add(array $args, UserInterface $user, ConfigEntity $config)
     {
+        $args = ArticleAttachments::validate($args, $user);
         $model = new Board;
         $model->getConnection()->beginTransaction();
 
@@ -453,6 +454,7 @@ class Handler
      */
     public function put(Board $board, array $args, ConfigEntity $config)
     {
+        $args = ArticleAttachments::validate($args, auth()->user(), $board);
         $board->getConnection()->beginTransaction();
 
         $attributes = $board->getAttributes();
@@ -819,6 +821,14 @@ class Handler
 
         if ($request->get('user_id') !== null && $request->get('user_id') !== '') {
             $query->where($query->getModel()->getTable().'.user_id', $request->get('user_id'));
+        }
+
+        // Widget links already include descendants. Limit them to this board's category.
+        if ($config->get('category') === true && $request->has('category_item_ids')) {
+            $ids = $request->get('category_item_ids');
+            abort_unless(is_array($ids) && array_filter($ids, 'is_scalar') === $ids, 422);
+            $query->whereIn('bc.item_id', CategoryItem::where('category_id', $config->get('categoryId'))
+                ->whereIn('id', $ids)->select('id'));
         }
 
         if ($config->get('category') === true &&

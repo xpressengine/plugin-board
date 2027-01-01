@@ -23,7 +23,7 @@
                             @endif
                         </div>
                         <div class="xe-title-text xe-ellipsis"><span class="xe-sr-only">{{ xe_trans('title') }}</span>{!! $item->title !!}</div>
-                        <div class="xe-upload-time xe-visible-lg"><span class="xe-sr-only">Uploaded at</span><em data-xe-timeago="{{$item->created_at}}">{{$item->created_at}}</em></div>
+                        <div class="xe-upload-time xe-visible-lg"><span class="xe-sr-only">Uploaded at</span><em data-xe-timeago="{{ $item->created_at->getTimestamp() }}">{{$item->created_at}}</em></div>
                     </div>
                 </a>
             </li>

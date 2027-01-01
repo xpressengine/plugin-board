@@ -65,10 +65,7 @@
 
             @case('content')
             <div class="xf-write-editor-box">
-                {!! editor($config->get('boardId'), [
-                'content' => Request::old('content'),
-                'cover' => true,
-                ]) !!}
+                {!! \Xpressengine\Plugins\Board\ArticleAttachments::editor($config->get('boardId')) !!}
             </div>
 
             <div class="xf-write-tag-box">

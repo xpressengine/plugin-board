@@ -31,7 +31,7 @@
                     </a>
                 </td>
                 <td class="xe-hidden-sm xe-hidden-xs">
-                    <em data-xe-timeago="{{$item->created_at}}">{{$item->created_at}}</em>
+                    <em data-xe-timeago="{{ $item->created_at->getTimestamp() }}">{{$item->created_at}}</em>
                 </td>
             </tr>
             @endforeach
