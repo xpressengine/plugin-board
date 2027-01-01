@@ -9,6 +9,22 @@ return [
         'ko' => '주소가 복사되었습니다.',
         'en' => 'copy clipboard'
     ],
+    'share' => [
+        'ko' => '공유',
+        'en' => 'Share',
+    ],
+    'fileAttachedList' => [
+        'ko' => '첨부파일 목록',
+        'en' => 'Attachments',
+    ],
+    'myPosts' => [
+        'ko' => '내가 쓴 글',
+        'en' => 'My posts',
+    ],
+    'myPostsDescription' => [
+        'ko' => '내가 쓴 글만 모아서 볼 수 있습니다.',
+        'en' => 'Show only posts you wrote.',
+    ],
     'shareMenu' => [
         'ko' => '공유 토글 메뉴',
         'en' => 'share toggle menu'

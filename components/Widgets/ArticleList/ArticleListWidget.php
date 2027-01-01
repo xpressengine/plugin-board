@@ -121,10 +121,21 @@ class ArticleListWidget extends AbstractWidget
         $selectedBoardIds = $this->getSelectedBoardIds($selectedCategories);
         $selectedCategoryItemIds = $this->getSelectedCategoryItemIds($selectedCategories);
 
-        $query = Board::query();
-
-        if ($selectedCategoryItemIds->isEmpty() === true && $selectedBoardIds->count() == 1) {
-            $query = Board::division($selectedBoardIds->first())->newQuery();
+        if ($selectedCategoryItemIds->isEmpty() && $selectedBoardIds->count() === 1) {
+            $boardId = $selectedBoardIds->first();
+            $query = Board::division($boardId)->newQuery();
+            $config = $this->boardConfigHandler->get($boardId);
+            // The default list query omits fields that are neither searchable nor sortable.
+            if ($config && $config->get('documentGroup')) {
+                $fields = app('xe.dynamicField');
+                foreach ($this->boardConfigHandler->getDynamicFields($config) as $field) {
+                    if ($field->get('use') && $fields->getConfigHandler()->isTableMethodCreate($field)) {
+                        $fields->getByConfig($field)->join($query->getQuery());
+                    }
+                }
+            }
+        } else {
+            $query = Board::query();
         }
 
         $query->where('type', BoardModule::getId());
@@ -151,8 +162,11 @@ class ArticleListWidget extends AbstractWidget
 
         // display only my posts
         if (array_has($widgetConfig, 'display_my_posts')) {
-            $targetUserId = auth()->id() ?: '';
-            $query->where('user_id', $targetUserId);
+            if (auth()->check()) {
+                $query->where('user_id', auth()->id());
+            } else {
+                $query->whereRaw('1 = 0');
+            }
         }
 
         // display only my favorite posts

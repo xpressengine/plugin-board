@@ -27,7 +27,7 @@
                 </div>
 
                 <div class="form-group">
-                    <label>내가 쓴 글<small> 내가 쓴 글만 모아서 볼 수 있습니다.</small></label>
+                    <label>{{ xe_trans('board::myPosts') }}<small> {{ xe_trans('board::myPostsDescription') }}</small></label>
                     <select class="form-control" name="visibleIndexMyBoard">
                         <option value="show" @if (array_get($config, 'visibleIndexMyBoard', 'show') === 'show') selected @endif>표시</option>
                         <option value="hidden" @if (array_get($config, 'visibleIndexMyBoard', 'show') === 'hidden') selected @endif>표시안함</option>

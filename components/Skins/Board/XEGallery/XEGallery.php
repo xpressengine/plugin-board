@@ -129,7 +129,7 @@ class XEGallery extends XEDefault
                     Event::listen('xe.plugin.board.articles', function ($query) {
                         $query->leftJoin(
                             'board_gallery_thumbs',
-                            sprintf('%s.%s', $query->getQuery()->from, 'id'),
+                            $query->getModel()->getTable().'.id',
                             '=',
                             sprintf('%s.%s', 'board_gallery_thumbs', 'target_id')
                         );
