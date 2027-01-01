@@ -110,6 +110,62 @@ class ArticleRecoveryTest extends TestCase
         ArticleAttachments::validate($args, $author);
     }
 
+    public function testFailedCreateRestoresStandaloneCoverWithoutBodyFiles()
+    {
+        $author = User::where('login_id', 'admin')->firstOrFail();
+        $this->actingAs($author);
+        Storage::fake('private');
+        $cover = app('xe.storage')->create(file_get_contents(__DIR__.'/../icon.png'), 'editor', 'cover.png', 'private', null, $author);
+        $args = $this->postData($this->boardId('board')) + ['_coverId' => $cover->id];
+        $args['title'] = '';
+        $this->from('/board/create')->post('/board/store', $args)->assertRedirect('/board/create');
+        $this->get('/board/create')->assertOk()
+            ->assertSee('"coverId":"'.$cover->id.'"', false)
+            ->assertSee('"files":[]', false);
+    }
+
+    public function testManagerCanRetainAnotherAuthorsCoverButCannotAttachItToTheBody()
+    {
+        $manager = User::where('login_id', 'admin')->firstOrFail();
+        $marker = bin2hex(random_bytes(8));
+        $author = new User;
+        $author->forceFill([
+            'login_id' => $marker, 'display_name' => $marker, 'email' => $marker.'@example.test',
+            'rating' => 'user', 'status' => 'activated', 'password' => bcrypt($marker),
+        ])->save();
+        $this->actingAs($author);
+        Storage::fake('private');
+        $id = $this->boardId('board');
+        $config = app('xe.board.config')->get($id);
+        $handler = app('xe.board.handler');
+        $storage = app('xe.storage');
+        $cover = $storage->create(file_get_contents(__DIR__.'/../icon.png'), 'editor', 'cover.png', 'private', null, $author);
+        $file = $storage->create('body', 'editor', 'body.txt', 'private', null, $author);
+        $args = $this->postData($id) + ['_coverId' => $cover->id, '_files' => [$file->id]];
+        $post = $handler->add($args, $author, $config);
+
+        $this->actingAs($manager);
+        $this->withSession(['_old_input' => $args])->get('/board/edit/'.$post->id)
+            ->assertOk()->assertSee('"coverId":"'.$cover->id.'"', false)
+            ->assertSee($file->id)->assertDontSee('cover.png');
+
+        $args['title'] = 'Changed by manager';
+        $handler->put(Board::division($id)->findOrFail($post->id), $args, $config);
+        $saved = Board::division($id)->findOrFail($post->id);
+        self::assertSame($args['title'], $saved->title);
+        self::assertSame($cover->id, $saved->thumb->board_thumbnail_file_id);
+        self::assertSame([$file->id], $saved->getFileIds());
+
+        $args['_files'][] = $cover->id;
+        try {
+            $handler->put($saved, $args, $config);
+            self::fail('A standalone cover cannot be reused as another author’s body attachment.');
+        } catch (HttpException $e) {
+            self::assertSame(403, $e->getStatusCode());
+        }
+        self::assertSame([$file->id], Board::findOrFail($post->id)->getFileIds());
+    }
+
     public function testRecoveryExcludesAnotherUsersFilesAndCover()
     {
         $author = User::where('login_id', 'admin')->firstOrFail();
