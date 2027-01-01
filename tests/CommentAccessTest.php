@@ -13,6 +13,39 @@ class CommentAccessTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function testCommentCountOnLegacyBoardPostWithoutType()
+    {
+        $id = DB::table('instance_route')->where('url', 'board')
+            ->where('module', 'module/board@board')->value('instance_id');
+        $author = User::where('login_id', 'admin')->firstOrFail();
+        $this->actingAs($author);
+        $post = app('xe.board.handler')->add([
+            'instance_id' => $id,
+            'title' => 'Comment counts',
+            'content' => 'Body',
+            'slug' => 'counts-' . bin2hex(random_bytes(8)),
+            'allow_comment' => '1',
+            '_hashTags' => [],
+        ], $author, app('xe.board.config')->get($id));
+        Board::division($id)->whereKey($post->id)->update(['type' => '']);
+
+        $handler = app('xe.comment');
+        $comment = $handler->create([
+            'instance_id' => $handler->getInstanceId($id),
+            'target_type' => Board::class,
+            'target_id' => $post->id,
+            'target_author_id' => $author->id,
+            'content' => 'Visible comment',
+            'format' => Comment::FORMAT_NONE,
+            'display' => Comment::DISPLAY_VISIBLE,
+        ], $author);
+        self::assertSame(1, (int) Board::division($id)->findOrFail($post->id)->comment_count);
+        $handler->trash($comment);
+        self::assertSame(0, (int) Board::division($id)->findOrFail($post->id)->comment_count);
+        $handler->restore($comment);
+        self::assertSame(1, (int) Board::division($id)->findOrFail($post->id)->comment_count);
+    }
+
     public function testCommentListFollowsParentVisibility()
     {
         $boardId = DB::table('instance_route')->where('url', 'board')

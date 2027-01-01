@@ -325,23 +325,18 @@ class BoardModule extends AbstractModule
 
     protected static function setBoardCommentCount($boardId)
     {
-        if ($board = BoardModel::find($boardId)) {
-            if ($board == null) {
-                return;
-            }
-            if ($board->type != static::getId()) {
-                return;
-            }
-
-            $commentCount = $board->comments()
-                ->where('approved', Comment::APPROVED_APPROVED)
-                ->where('status', '<>', Comment::STATUS_TRASH)
-                ->where('display', '<>', Comment::DISPLAY_HIDDEN)
-                ->count();
-
-            $board->comment_count = $commentCount;
-            $board->save();
+        // Older documents may have an empty type. Only board posts have board_data.
+        $board = BoardModel::whereHas('boardData')->find($boardId);
+        if ($board === null) {
+            return;
         }
+
+        $board->comment_count = $board->comments()
+            ->where('approved', Comment::APPROVED_APPROVED)
+            ->where('status', '<>', Comment::STATUS_TRASH)
+            ->where('display', '<>', Comment::DISPLAY_HIDDEN)
+            ->count();
+        $board->save();
     }
 
     /**
