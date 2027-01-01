@@ -4,10 +4,27 @@ namespace Xpressengine\Plugins\Board;
 
 use Xpressengine\Plugins\Board\Models\Board;
 use Xpressengine\Storage\File;
+use Xpressengine\Storage\Repositories\FileRepository;
 use Xpressengine\User\UserInterface;
 
 final class ArticleAttachments
 {
+    /**
+     * An explicit false means another source owns the link, even for the uploader.
+     *
+     * @return array<string, bool> Editor membership by linked file ID.
+     */
+    public static function editorMembership(Board $post): array
+    {
+        $links = app(FileRepository::class)->fetchAttachmentLinks($post->getKey());
+        $membership = [];
+        foreach ($links as $link) {
+            $membership[$link->id] = FileRepository::belongsToEditor($link, $post->getInstanceId());
+        }
+
+        return $membership;
+    }
+
     /**
      * @return array{0: File[], 1: File|null} Ordered body attachments and the cover, respectively.
      */
@@ -22,8 +39,7 @@ final class ArticleAttachments
             $requested[$cover] = false;
         }
 
-        $existing = $post ? array_flip($post->getFileIds()) : [];
-        $owner = $user->getId();
+        $existing = $post ? self::editorMembership($post) : [];
         $files = File::whereIn('id', array_keys($requested))
             ->where('site_key', \XeSite::getCurrentSiteKey())->get()->keyBy('id');
         $attachments = [];
@@ -34,7 +50,7 @@ final class ArticleAttachments
                 continue;
             }
 
-            $canAttach = isset($existing[$id]) || ($owner && $file->user_id === $owner);
+            $canAttach = $existing[$id] ?? $file->isOwnedBy($user);
             if ($inBody && $canAttach) {
                 $attachments[] = $file;
             }

@@ -344,18 +344,19 @@ class BoardModule extends AbstractModule
             static::class.'-comment-alarm',
             function ($func, $inputs, $user = null) {
                 $comment = $func($inputs, $user);
+                if ($comment->display !== Comment::DISPLAY_VISIBLE
+                    || $comment->approved !== Comment::APPROVED_APPROVED) {
+                    return $comment;
+                }
 
                 $board = BoardModel::find($comment->target->target_id);
+                if (!$board || $board->type !== static::getId() || !$board->boardData->isAlarm()) {
+                    return $comment;
+                }
 
-                if ($board == null) {
-                    return $comment;
-                }
-                if ($board->type != static::getId()) {
-                    return $comment;
-                }
-                if ($board->boardData->isAlarm() === false) {
-                    return $comment;
-                }
+                $displayName = $comment->user_type === Comment::USER_TYPE_ANONYMITY
+                    ? $comment->writer
+                    : $comment->getAuthor()->getDisplayName();
 
                 /** @var UrlHandler $urlHandler */
                 $urlHandler = app('xe.board.url');
@@ -372,9 +373,9 @@ class BoardModule extends AbstractModule
                         $semanticUrl,
                         xe_trans(
                             'board::newCommentRegisteredBy',
-                            ['displayName' => $comment->getAuthor()->getDisplayName()]
+                            ['displayName' => e($displayName)]
                         ),
-                        $comment->pure_content
+                        e($comment->pure_content, false)
                     ),
                 ];
 
@@ -408,20 +409,9 @@ class BoardModule extends AbstractModule
                     }
                 }
 
-                $emails = array_unique($emails);
-
-                foreach ($emails as $toMail) {
-                    if (!$toMail) {
-                        continue;
-                    }
-
-                    if ($comment->email != null && $comment->email != '') {
-                        $writerMail = $comment->email;
-                    } else {
-                        $writerMail = $comment->user->email;
-                    }
-
-                    if ($toMail == $writerMail) {
+                $writerMail = $comment->email ?: ($comment->user->email ?? null);
+                foreach (array_unique($emails) as $toMail) {
+                    if (!$toMail || $toMail == $writerMail) {
                         continue;
                     }
 

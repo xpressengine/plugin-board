@@ -10,7 +10,6 @@ use Tests\TestCase;
 use Xpressengine\Category\CategoryHandler;
 use Xpressengine\Http\Request;
 use Xpressengine\Plugins\Board\ArticleAttachments;
-use Xpressengine\Plugins\Board\Components\Modules\BoardModule;
 use Xpressengine\Plugins\Board\Components\Widgets\ArticleList\ArticleListWidget;
 use Xpressengine\Plugins\Board\Models\Board;
 use Xpressengine\Plugins\Board\Services\BoardService;
@@ -53,10 +52,6 @@ class ArticleRecoveryTest extends TestCase
         foreach ([[$id, $a], [$id, $child], [$id, $b], [$id, $outside], [$other, $child]] as [$boardId, $item]) {
             $args = $this->postData($boardId) + ['category_item_id' => $item->id];
             $post = app('xe.board.handler')->add($args, $author, $configs->get($boardId));
-            // XE 3.2.6 does not persist the module type on new documents.
-            if ($post->type !== BoardModule::getId()) {
-                Board::division($boardId)->whereKey($post->id)->update(['type' => BoardModule::getId()]);
-            }
             $ids[] = $post->id;
         }
         $widget = new class(['@attributes' => ['title' => 'Selected'], 'board_id' => ['item' => [
