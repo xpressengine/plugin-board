@@ -60,6 +60,45 @@ test('suggestions exclude duplicates and ignore stale responses', t => {
   assert.deepEqual([...field.list.options].map(o => o.value), ['final'])
 })
 
+test('admin filters restore each dropdown without clicks and submit only changed selections', async t => {
+  const dropdown = (name, value, options) => `
+    <div class="search_dropdown">
+      <input type="hidden" name="${name}" value="${value}">
+      <ul>${options.map(v => `<li><a href="#" value="${v}">${v}</a></li>`).join('')}</ul>
+    </div>`
+  const form = (board, state) => `<form>
+    ${dropdown('search_board', board, ['', 'news'])}
+    ${dropdown('search_state', state, ['', 'display|20', 'display|10', 'approved|10'])}
+  </form>`
+  const w = page(t, form('news', 'display|10') + form('', 'approved|10') + form('', 'unknown'))
+  w.$ = w.jQuery = require('jquery')(w)
+  const [first, second, third] = w.document.forms
+  const submitted = []
+  let clicks = 0
+  w.jQuery('a').on('click', () => { clicks++ })
+  w.jQuery('form').on('submit', function (event) {
+    event.preventDefault()
+    submitted.push([this, ...new w.FormData(this).values()])
+  })
+  w.eval(script('managerSkin'))
+  await new Promise(resolve => w.jQuery(() => resolve()))
+  const active = form => [...form.querySelectorAll('li.active a')].map(a => a.getAttribute('value'))
+  assert.equal(clicks, 0)
+  assert.deepEqual(submitted, [])
+  assert.deepEqual(active(first), ['news', 'display|10'])
+  assert.deepEqual(active(second), ['', 'approved|10'])
+  assert.deepEqual(active(third), [''])
+  assert.equal(third.elements.search_state.value, 'unknown')
+
+  first.querySelector('a[value="display|10"]').click()
+  assert.deepEqual(submitted, [])
+  first.querySelector('a[value="display|20"]').click()
+  second.querySelector('a[value="news"]').click()
+  assert.deepEqual(submitted, [[first, 'news', 'display|20'], [second, 'news', 'approved|10']])
+  assert.deepEqual(active(first), ['news', 'display|20'])
+  assert.deepEqual(active(second), ['news', 'approved|10'])
+})
+
 test('local period filters clamp month ends and leap years without XE.moment', async t => {
   const w = page(t, '<div class="__xe-period"><div class="__xe-dropdown-form"><input></div><input name="start_created_at"><input name="end_created_at"></div>')
   w.$ = w.jQuery = require('jquery')(w)

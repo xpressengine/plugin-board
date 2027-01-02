@@ -59,6 +59,15 @@ use Xpressengine\User\Models\User;
  */
 class BoardSettingsController extends Controller
 {
+    private const STATE_FILTERS = [
+        'status|' . Board::STATUS_NOTICE => 'board::manage.stateFilter.notice',
+        'display|' . Board::DISPLAY_VISIBLE => 'board::manage.stateFilter.public',
+        'display|' . Board::DISPLAY_SECRET => 'board::manage.stateFilter.secret',
+        'approved|' . Board::APPROVED_APPROVED => 'board::manage.stateFilter.approve',
+        'approved|' . Board::APPROVED_WAITING => 'board::manage.stateFilter.waiting',
+        'approved|' . Board::APPROVED_REJECTED => 'board::manage.stateFilter.reject',
+    ];
+
     /**
      * @var Handler
      */
@@ -564,8 +573,6 @@ class BoardSettingsController extends Controller
      */
     public function docsIndex(Request $request, RouteRepository $routeRepository)
     {
-        $request->flash();
-
         $instances = [];
         $instanceIds = [];
         $urls = [];
@@ -609,21 +616,12 @@ class BoardSettingsController extends Controller
             $searchTargetWord = 'titleAndContent';
         }
 
-        $stateMessage = xe_trans('board::manage.state');
-        if ($state = $request->get('search_state')) {
-            $stateMessage = self::getStateMessage($state);
-        }
-
-        $boards = MenuItem::where('type', 'board@board')->pluck('title', 'id')->toArray();
-
-        $boardSearchMessage = xe_trans('board::manage.targetBoard');
-        if ($boardId = $request->get('search_board', 'board::manage.targetBoard')) {
-            if (array_key_exists($boardId, $boards)) {
-                $boardSearchMessage = xe_trans($boards[$boardId]);
-            } else {
-                $boardSearchMessage = xe_trans($boardId);
-            }
-        }
+        $stateFilters = self::STATE_FILTERS;
+        $searchState = $this->searchFilter($request, 'search_state');
+        $searchBoard = $this->searchFilter($request, 'search_board');
+        $stateMessage = $this->getStateMessage($searchState);
+        $boards = $menus->pluck('title', 'id')->all();
+        $boardSearchMessage = $titles[$searchBoard] ?? xe_trans('board::manage.targetBoard');
 
         return $this->presenter->make(
             'docs.index',
@@ -633,12 +631,22 @@ class BoardSettingsController extends Controller
                 'urls',
                 'titles',
                 'searchTargetWord',
+                'stateFilters',
+                'searchState',
+                'searchBoard',
                 'stateMessage',
                 'totalCount',
                 'boards',
                 'boardSearchMessage'
             )
         );
+    }
+
+    private function searchFilter(Request $request, $name)
+    {
+        $value = $request->get($name);
+
+        return is_string($value) ? $value : '';
     }
 
     /**
@@ -649,45 +657,7 @@ class BoardSettingsController extends Controller
      */
     protected function getStateMessage($state)
     {
-        list($searchField, $searchValue) = explode('|', $state);
-
-        $stateMessage = 'board::manage.stateFilter.';
-
-        if ($searchField == 'display') {
-            switch ($searchValue) {
-                case Board::DISPLAY_VISIBLE:
-                    $stateMessage .= 'public';
-                    break;
-
-                case Board::DISPLAY_SECRET:
-                    $stateMessage .= 'secret';
-                    break;
-            }
-        } elseif ($searchField == 'approved') {
-            switch ($searchValue) {
-                case Board::APPROVED_APPROVED:
-                    $stateMessage .= 'approve';
-                    break;
-
-                case Board::APPROVED_WAITING:
-                    $stateMessage .= 'waiting';
-                    break;
-
-                case Board::APPROVED_REJECTED:
-                    $stateMessage .= 'reject';
-                    break;
-            }
-        } elseif ($searchField == 'status') {
-            switch ($searchValue) {
-                case Board::STATUS_NOTICE:
-                    $stateMessage .= 'notice';
-                    break;
-            }
-        }
-
-        $stateMessage = xe_trans($stateMessage);
-
-        return $stateMessage;
+        return xe_trans(self::STATE_FILTERS[$state] ?? 'board::manage.state');
     }
 
     /**
@@ -934,31 +904,26 @@ class BoardSettingsController extends Controller
         }
 
         //검색어 검색
-        if ($request->get('search_target') == 'title') {
-            $query = $query->where(
-                'title',
-                'like',
-                sprintf('%%%s%%', implode('%', explode(' ', $request->get('search_keyword'))))
-            );
-        }
-        if ($request->get('search_target') == 'pure_content') {
-            $query = $query->where(
-                'pure_content',
-                'like',
-                sprintf('%%%s%%', implode('%', explode(' ', $request->get('search_keyword'))))
-            );
-        }
-        if ($request->get('search_target') == 'title_pure_content') {
-            $query = $query->whereNested(function ($query) use ($request) {
-                $query->where(
-                    'title',
-                    'like',
-                    sprintf('%%%s%%', implode('%', explode(' ', $request->get('search_keyword'))))
-                )->orWhere(
-                    'pure_content',
-                    'like',
-                    sprintf('%%%s%%', implode('%', explode(' ', $request->get('search_keyword'))))
-                );
+        $target = $this->searchFilter($request, 'search_target');
+        $keyword = $this->searchFilter($request, 'search_keyword');
+        $columns = [
+            'title' => ['title'],
+            'pure_content' => ['pure_content'],
+            'title_pure_content' => ['title', 'pure_content'],
+        ];
+        if ($keyword !== '' && isset($columns[$target])) {
+            $terms = array_unique([
+                htmlspecialchars_decode($keyword, ENT_COMPAT | ENT_HTML401),
+                htmlspecialchars($keyword, ENT_COMPAT | ENT_HTML401, 'UTF-8', false),
+            ]);
+            // Keep both spellings inside the selected columns and the current board/trash scope.
+            $query->whereNested(function ($matches) use ($columns, $target, $terms) {
+                foreach ($terms as $term) {
+                    $pattern = '%' . str_replace(' ', '%', $term) . '%';
+                    foreach ($columns[$target] as $column) {
+                        $matches->orWhere($column, 'like', $pattern);
+                    }
+                }
             });
         }
 
@@ -986,14 +951,15 @@ class BoardSettingsController extends Controller
         }
 
         //필터 검색
-        if ($state = $request->get('search_state')) {
+        $state = $this->searchFilter($request, 'search_state');
+        if (isset(self::STATE_FILTERS[$state])) {
             list($searchField, $searchValue) = explode('|', $state);
-
             $query->where($searchField, $searchValue);
         }
 
         //게시판 검색
-        if ($targetBoard = $request->get('search_board')) {
+        $targetBoard = $this->searchFilter($request, 'search_board');
+        if ($targetBoard !== '') {
             $query->where('instance_id', $targetBoard);
         }
 
