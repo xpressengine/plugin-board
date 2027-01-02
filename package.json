@@ -1,34 +1,20 @@
 {
   "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "./node_modules/webpack/bin/webpack.js -p",
-    "watch": "./node_modules/webpack/bin/webpack.js --watch",
+    "test": "node --test tests/frontend.test.cjs",
+    "build": "node build.mjs",
+    "watch": "node --watch --watch-path=assets/js/src build.mjs",
     "eslint": "./node_modules/eslint/bin/eslint.js ./assets/js/src",
     "eslint-fix": "./node_modules/eslint/bin/eslint.js --fix ./assets/js/src"
   },
-  "dependencies": {
-    "@johmun/vue-tags-input": "^2.1.0",
-    "copy-webpack-plugin": "^4.6.0",
-    "gulp": "^4.0.2"
-  },
   "devDependencies": {
-    "babel-cli": "^6.26.0",
-    "babel-core": "^6.26.3",
-    "babel-loader": "^7.1.4",
-    "babel-preset-env": "^1.6.1",
-    "babel-register": "^6.26.0",
-    "eslint": "^4.19.1",
-    "eslint-config-standard": "^11.0.0",
-    "eslint-plugin-import": "^2.20.1",
-    "eslint-plugin-promise": "^3.8.0",
-    "eslint-plugin-standard": "^3.1.0",
-    "path": "^0.12.7",
-    "vue": "^2.6.11",
-    "vue-html-loader": "^1.2.4",
-    "vue-loader": "^14.2.4",
-    "vue-template-compiler": "^2.6.11",
-    "webpack": "^3.12.0"
+    "jsdom": "^26.1.0",
+    "jquery": "^3.7.1",
+    "eslint": "^8.57.1",
+    "eslint-config-standard": "^17.1.0",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-n": "^16.6.2",
+    "eslint-plugin-promise": "^6.6.0"
   },
   "eslintConfig": {
     "extends": "standard",
