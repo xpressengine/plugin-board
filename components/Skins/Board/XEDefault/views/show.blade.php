@@ -81,8 +81,10 @@
                             </li>
                         @endif
                         <li class="xf-info-item">
-                            <span
-                                class="xf-info-item__text">{{ xe_trans('board::comment_count') }} {{ number_format($item->comment_count) }}</span>
+                            <span class="xf-info-item__text">
+                                {{ xe_trans('board::comment_count') }}
+                                <span data-xe-comment-count="{{ $item->getUid() }}">{{ number_format($item->comment_count) }}</span>
+                            </span>
                         </li>
                     </ul>
                 </div>

@@ -205,6 +205,19 @@ class BoardPageTest extends TestCase
             ->assertSeeText('My posts')->assertDontSeeText('내가 쓴 글');
     }
 
+    public function testDetailAndModalExposeTheCommentCountForTheCurrentPost()
+    {
+        $this->actingAs($this->author);
+        $slug = bin2hex(random_bytes(8));
+        $post = $this->createArticle(['slug' => $slug]);
+        Board::division($this->boardId)->whereKey($post->id)->update(['comment_count' => 1234]);
+        $counter = '<span data-xe-comment-count="'.$post->getUid().'">1,234</span>';
+
+        $this->get('/board/'.$slug)->assertOk()->assertSee($counter, false);
+        $modal = $this->getJson('/board/show/modal/'.$post->id)->assertOk();
+        self::assertStringContainsString($counter, $modal->json('result'));
+    }
+
     public function testAttachmentAndShareLinksHaveKoreanLabels()
     {
         Resources::putLang();
