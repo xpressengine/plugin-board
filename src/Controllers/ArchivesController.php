@@ -170,12 +170,7 @@ class ArchivesController extends Controller
         }
 
         Event::dispatch('xe.plugin.board.archive', [$query, $slug->board]);
-        $count = $query->count() ? : 1;
-
-        $page = (int)($count / $config->get('perPage'));
-        if ($count % $config->get('perPage') != 0) {
-            ++$page;
-        }
+        $page = intdiv(max(0, $query->count() - 1), ConfigHandler::getPerPage($config)) + 1;
         $request->query->set('page', $page);
     }
 }
