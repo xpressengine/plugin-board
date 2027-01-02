@@ -5,6 +5,7 @@ namespace Xpressengine\Plugins\Board\Tests;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 use Xpressengine\Category\CategoryHandler;
 use Xpressengine\Http\Request;
@@ -38,6 +39,66 @@ class BoardPageTest extends TestCase
             'title' => 'Board test', 'content' => 'Body', 'slug' => bin2hex(random_bytes(8)),
             'allow_comment' => '1', '_hashTags' => [],
         ], $this->author, app('xe.board.config')->get($this->boardId));
+    }
+
+    public static function detailPageSizes()
+    {
+        foreach (['guest', 'admin'] as $reader) {
+            yield $reader.' zero' => [$reader, 0, 10, 2];
+            yield $reader.' invalid' => [$reader, 'invalid', 10, 2];
+            yield $reader.' one' => [$reader, 1, 1, 11];
+            yield $reader.' string one' => [$reader, '1', 1, 11];
+        }
+    }
+
+    #[DataProvider('detailPageSizes')]
+    public function testDetailPagesUseTheInheritedPageSizeWithoutChangingIt($reader, $size, $expectedSize, $expectedPage)
+    {
+        $configs = app('xe.board.config');
+        $global = $configs->getDefault();
+        // ConfigEntity::set casts numeric strings to integers.
+        $global->fill(['vars' => json_encode(['perPage' => $size] + $global->getPureAll())]);
+        $configs->modify($global);
+        $configs->modify($configs->get($this->boardId)->set('perPage', null));
+
+        $marker = bin2hex(random_bytes(8));
+        $ids = [];
+        for ($i = 0; $i < 11; ++$i) {
+            $ids[] = $this->createArticle(['title' => $marker.' '.$i])->id;
+        }
+        $post = Board::division($this->boardId)->whereIn('id', $ids)->orderBy('head')->firstOrFail();
+        $url = $post->boardSlug->slug.'?title_pure_content='.$marker;
+
+        if ($reader === 'admin') {
+            $this->actingAs($this->author);
+        }
+        foreach (['/board/', '/archives/'] as $path) {
+            $this->get($path.$url)->assertOk()->assertSeeText($post->title);
+            $page = \XePresenter::getData()['paginate'];
+            self::assertSame($expectedSize, $page->perPage());
+            self::assertSame($expectedPage, $page->currentPage());
+            self::assertSame($post->id, $page->first()->id);
+            self::assertSame($size, $configs->getDefault()->get('perPage'));
+            self::assertNull($configs->get($this->boardId)->getPure('perPage'));
+        }
+    }
+
+    public function testDetailPaginationRejectsPartlyNumericOverridesWithoutCoreInterception()
+    {
+        $configs = app('xe.board.config');
+        $config = $configs->get($this->boardId);
+        $marker = bin2hex(random_bytes(8));
+        $first = $this->createArticle(['title' => $marker]);
+        $second = $this->createArticle(['title' => $marker]);
+        $config->set('perPage', '1post');
+        $service = new BoardService(app('xe.board.handler'), $configs);
+
+        $request = Request::create('/board', 'GET', ['title_pure_content' => $marker]);
+        $page = $service->getItems($request, $config, $first->head < $second->head ? $first->id : $second->id);
+        self::assertSame(1, $request->query('page'));
+        self::assertSame(10, $page->perPage());
+        self::assertCount(2, $page);
+        self::assertSame('1post', $config->get('perPage'));
     }
 
     public function testFavoritesKeepTheAuthorWhenFilteredByCategory()

@@ -1180,15 +1180,6 @@ class Handler
             }
         });
 
-        $count = $clone->count();
-        $page = (int)($count / $config->get('perPage'));
-        if ($count % $config->get('perPage') != 0) {
-            ++$page;
-        }
-        if ($page == 0) {
-            $page = 1;
-        }
-
-        return $page;
+        return intdiv(max(0, $clone->count() - 1), ConfigHandler::getPerPage($config)) + 1;
     }
 }

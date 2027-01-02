@@ -194,7 +194,7 @@ class BoardService
             $request->query->set('page', $queryPage);
         }
 
-        return $query->paginate($config->get('perPage'))->appends($request->except('page'));
+        return $query->paginate(ConfigHandler::getPerPage($config))->appends($request->except('page'));
     }
 
     /**

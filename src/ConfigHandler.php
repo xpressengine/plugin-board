@@ -36,6 +36,8 @@ class ConfigHandler extends AbstractConfigHandler
      */
     const CONFIG_NAME = 'module/board@board';
 
+    private const DEFAULT_PER_PAGE = 10;
+
     /** @var DynamicFieldConfigHandler */
     protected $dynamicField;
 
@@ -47,7 +49,7 @@ class ConfigHandler extends AbstractConfigHandler
         'boardId' => null,
         'boardName' => null,
         'skinId' => '',
-        'perPage' => 10,
+        'perPage' => self::DEFAULT_PER_PAGE,
         'pageCount' => 10,
         'newTime' => 1, // 새글로 처리하는 시간
         'comment' => true,
@@ -117,6 +119,16 @@ class ConfigHandler extends AbstractConfigHandler
         parent::__construct($configManager);
         $this->dynamicField = $dynamicField;
         $this->document = $document;
+    }
+
+    public static function getPerPage(ConfigEntity $config): int
+    {
+        $size = $config->get('perPage');
+        if ((is_int($size) || (is_string($size) && ctype_digit($size))) && (int) $size > 0) {
+            return (int) $size;
+        }
+
+        return self::DEFAULT_PER_PAGE;
     }
 
     /**
