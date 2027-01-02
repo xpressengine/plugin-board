@@ -273,7 +273,9 @@ class BoardModule extends AbstractModule
             function ($func, Comment $comment) {
                 $result = $func($comment);
 
-                self::setBoardCommentCount($comment->target->target_id);
+                if ($result === true && $comment->target !== null) {
+                    self::setBoardCommentCount($comment->target->target_id);
+                }
 
                 return $result;
             }

@@ -205,26 +205,31 @@ class InstanceManager
             throw new Exceptions\InvalidConfigException;
         }
 
-        $this->conn->beginTransaction();
+        $this->conn->transaction(function () use ($boardId, $config) {
+            $commentInstanceId = $this->commentHandler->getInstanceId($boardId);
+            if ($commentInstanceId !== null) {
+                $site = \XeSite::getCurrentSiteKey();
+                Board::on($this->conn->getName())->where('instance_id', $boardId)
+                    ->where(function ($query) use ($site) {
+                        $query->where('site_key', $site);
+                        if ($site === 'default') {
+                            $query->orWhereNull('site_key');
+                        }
+                    })->lockForUpdate()->chunkById(100, function ($boards) {
+                        foreach ($boards as $board) {
+                            $this->commentHandler->purgeTarget($board);
+                        }
+                    });
+                $this->commentHandler->drop($commentInstanceId);
+            }
 
-        // get document config
-        $this->document->destroyInstance($boardId);
+            $this->document->destroyInstance($boardId);
+            $this->configHandler->remove($config);
 
-        $commentInstanceId = $this->commentHandler->getInstanceId($boardId);
-
-        if ($commentInstanceId !== null) {
-            $this->commentHandler->drop($commentInstanceId);
-        }
-
-        // remove board config
-        $this->configHandler->remove($config);
-
-        // 연결된 df 제거
-        foreach ($this->configHandler->getDynamicFields($config) as $config) {
-            $this->dynamicField->drop($config);
-        }
-
-        $this->conn->commit();
+            foreach ($this->configHandler->getDynamicFields($config) as $field) {
+                $this->dynamicField->drop($field);
+            }
+        });
     }
 
     /**

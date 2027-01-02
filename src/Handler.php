@@ -480,55 +480,51 @@ class Handler
      */
     public function remove(Board $board, ConfigEntity $config)
     {
-        $board->getConnection()->beginTransaction();
-
-        // 덧글이 있다면 덧글들을 모두 삭제
-        if ($config->get('recursiveDelete') === true) {
-            $query = Board::where('head', $board->head);
-            if ($board->reply !== '' && $board->reply !== null) {
-                $query->where('reply', 'like', $board->reply . '%');
+        $connection = $board->getConnection();
+        $connection->transaction(function () use ($board, $config, $connection) {
+            $query = Board::on($connection->getName());
+            $current = (clone $query)->whereKey($board->getKey())->lockForUpdate()->first();
+            if (!$current) {
+                return;
             }
-            /** @var Board[] $items */
-            $items = $query->get();
-            foreach ($items as $item) {
-                if ($item->boardSlug !== null) {
-                    $item->boardSlug->delete();
+
+            $site = \XeSite::getCurrentSiteKey();
+            if ($current->instance_id !== $board->instance_id || $current->type !== BoardModule::getId()
+                || ($current->site_key !== $site && !($current->site_key === null && $site === 'default'))) {
+                throw new \RuntimeException('Board document ownership changed.');
+            }
+
+            $recursive = $config->get('recursiveDelete') === true;
+            if ($recursive) {
+                $query->where('instance_id', $current->instance_id)->where('site_key', $current->site_key)
+                    ->where('type', $current->type)->where('head', $current->head);
+                if ($current->reply !== '' && $current->reply !== null) {
+                    $query->where('reply', 'like', $current->reply . '%');
                 }
-                if ($item->boardCategory !== null) {
-                    $item->boardCategory->delete();
+                $items = $query->orderBy('id')->lockForUpdate()->get();
+            } else {
+                $items = [$current];
+            }
+
+            foreach ($items as $item) {
+                $this->commentHandler->purgeTarget($item);
+                $item->boardSlug?->delete();
+                if ($recursive) {
+                    $item->boardCategory?->delete();
                 }
 
-                $files = File::whereIn('id', $item->getFileIds())->get();
-                foreach ($files as $file) {
+                foreach (File::on($connection->getName())->whereKey($item->getFileIds())->get() as $file) {
                     $this->storage->unBind($item->id, $file, true);
                 }
 
                 $item->thumb()->delete();
+                \XeTag::detach($item->id, \XeTag::fetchByTaggable($item->id));
 
-                $tags = \XeTag::fetchByTaggable($item->id);
-                \XeTag::detach($item->id, $tags);
-
-                $this->documentHandler->remove($item);
+                if ($this->documentHandler->remove($item) !== true) {
+                    throw new \RuntimeException('Board document deletion was cancelled.');
+                }
             }
-        } else {
-            if ($board->slug !== null) {
-                $board->slug->delete();
-            }
-
-            $files = File::whereIn('id', $board->getFileIds())->get();
-            foreach ($files as $file) {
-                $this->storage->unBind($board->id, $file, true);
-            }
-
-            $board->thumb()->delete();
-
-            $tags = \XeTag::fetchByTaggable($board->id);
-            \XeTag::detach($board->id, $tags);
-
-            $this->documentHandler->remove($board);
-        }
-
-        $board->getConnection()->commit();
+        });
     }
 
     /**
