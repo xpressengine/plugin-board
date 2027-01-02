@@ -1,4 +1,31 @@
 window.jQuery(function ($) {
+  $('.search_dropdown').each(function () {
+    const $dropdown = $(this)
+    const $input = $dropdown.children('input')
+    const $options = $dropdown.find('li > a')
+
+    function selectSearchOption ($option) {
+      $input.val($option.attr('value'))
+      $option.parent().addClass('active').siblings().removeClass('active')
+    }
+
+    const current = $input.val()
+    $options.each(function () {
+      if (this.getAttribute('value') === current) {
+        selectSearchOption($(this))
+        return false
+      }
+    })
+
+    $options.on('click', function (event) {
+      event.preventDefault()
+      if (this.getAttribute('value') === $input.val()) return
+
+      selectSearchOption($(this))
+      $(this).closest('form').trigger('submit')
+    })
+  })
+
   $('.list-option-add').bind('click', function (e) {
     $('#list_options option').each(function () {
       // move to list columns

@@ -218,6 +218,38 @@ class BoardPageTest extends TestCase
         self::assertStringContainsString($counter, $modal->json('result'));
     }
 
+    public function testManagerSearchKeepsEscapedKeywordsWithinTheSelectedColumns()
+    {
+        $this->actingAs($this->author);
+        $marker = bin2hex(random_bytes(6));
+        foreach (['A&B', 'A&amp;B', '5 < 7'] as $term) {
+            foreach (['title', 'body'] as $column) {
+                $this->post('/board/store', [
+                    'title' => $column === 'title' ? $marker . $term : 'Other title',
+                    'content' => $column === 'body'
+                        ? '<p>' . $marker . htmlspecialchars($term, ENT_COMPAT, 'UTF-8', false) . '</p>' : 'Other body',
+                    'slug' => bin2hex(random_bytes(8)), 'display' => Board::DISPLAY_VISIBLE, 'allow_comment' => '1',
+                ])->assertRedirect()->assertSessionHasNoErrors();
+            }
+        }
+
+        foreach (['title', 'pure_content', 'title_pure_content'] as $target) {
+            foreach (['A&B' => 2, 'A&amp;B' => 2, '5 < 7' => 1] as $term => $count) {
+                $this->withSession([config('auth.admin.session') => time() + 600]);
+                $this->get(route('settings.board.board.docs.index', [
+                    'search_target' => $target, 'search_keyword' => $marker . $term,
+                ], false))->assertOk();
+                $page = \XePresenter::getData()['documents'];
+                self::assertSame($target === 'title_pure_content' ? 2 * $count : $count, $page->total());
+                if ($target !== 'title_pure_content') {
+                    foreach ($page as $row) {
+                        self::assertStringContainsString($marker, $row->{$target});
+                    }
+                }
+            }
+        }
+    }
+
     public function testAttachmentAndShareLinksHaveKoreanLabels()
     {
         Resources::putLang();

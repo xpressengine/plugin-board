@@ -38,13 +38,13 @@ use Xpressengine\Plugins\Board\Models\Board;
 
                                 <div>
                                     <div class="input-group-btn btn-filter search_dropdown" role="group">
-                                        <input type="hidden" name="search_board" value="{{ Request::old('search_board') }}">
+                                        <input type="hidden" name="search_board" value="{{ $searchBoard }}">
                                         <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
                                             <span class="__xe_text">{{ $boardSearchMessage }}</span> <span class="caret"></span>
                                         </button>
 
                                         <ul class="dropdown-menu" role="menu" style="overflow: scroll; height: 280px;">
-                                            <li class="active"><a href="#" value="">{{ xe_trans('board::manage.boardFilter.all') }}</a></li>
+                                            <li><a href="#" value="">{{ xe_trans('board::manage.boardFilter.all') }}</a></li>
                                             @foreach ($instances as $instance)
                                                 <li>
                                                     <a href="#" value="{{ $instance['id'] }}">
@@ -56,18 +56,15 @@ use Xpressengine\Plugins\Board\Models\Board;
                                     </div>
 
                                     <div class="input-group-btn btn-filter search_dropdown" role="group">
-                                        <input type="hidden" name="search_state" value="{{ Request::old('search_state') }}">
+                                        <input type="hidden" name="search_state" value="{{ $searchState }}">
                                         <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
                                             <span class="__xe_text"> {{ $stateMessage }} </span> <span class="caret"></span>
                                         </button>
                                         <ul class="dropdown-menu" role="menu">
-                                            <li class="active"><a href="#" value="">{{ xe_trans('board::manage.stateFilter.all') }}</a></li>
-                                            <li><a href="#" value="status|{{ Board::STATUS_NOTICE }}">{{ xe_trans('board::manage.stateFilter.notice') }}</a></li>
-                                            <li><a href="#" value="display|{{ Board::DISPLAY_VISIBLE }}">{{ xe_trans('board::manage.stateFilter.public') }}</a></li>
-                                            <li><a href="#" value="display|{{ Board::DISPLAY_SECRET }}">{{ xe_trans('board::manage.stateFilter.secret') }}</a></li>
-                                            <li><a href="#" value="approved|{{ Board::APPROVED_APPROVED }}">{{ xe_trans('board::manage.stateFilter.approve') }}</a></li>
-                                            <li><a href="#" value="approved|{{ Board::APPROVED_WAITING }}">{{ xe_trans('board::manage.stateFilter.waiting') }}</a></li>
-                                            <li><a href="#" value="approved|{{ Board::APPROVED_REJECTED }}">{{ xe_trans('board::manage.stateFilter.reject') }}</a></li>
+                                            <li><a href="#" value="">{{ xe_trans('board::manage.stateFilter.all') }}</a></li>
+                                            @foreach ($stateFilters as $value => $label)
+                                                <li><a href="#" value="{{ $value }}">{{ xe_trans($label) }}</a></li>
+                                            @endforeach
                                         </ul>
                                     </div>
 
@@ -356,21 +353,4 @@ use Xpressengine\Plugins\Board\Models\Board;
             }
         });
     }
-
-    $('.search_dropdown li > a').click(function (e, flag) {
-        e.preventDefault();
-
-        $(this).parents('ul').siblings('input').val($(this).attr('value'));
-
-        $('.search_dropdown li').removeClass('active');
-        $(this).closest('li').addClass('active');
-
-        if (flag !== true) {
-            $(this).closest('form').submit();
-        }
-    }).each(function () {
-        if ($(this).attr('value') == $('.search_dropdown input').val()) {
-            $(this).triggerHandler('click', [true]);
-        }
-    });
 </script>
